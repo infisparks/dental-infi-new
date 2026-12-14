@@ -241,16 +241,15 @@ function openVisitEditor() {
 }
 const defaults = {
   sex: ["Female", "Male", "Other", "Prefer not to say"],
-  doctor: ["Dr. Aditi Mehta", "Dr. Simran Rao", "Dr. Kunal Patel"],
-  qualification: ["BDS", "MDS", "BDS, MDS"],
-  reg: [
-    "Demo registration 001",
-    "Demo registration 002",
-    "Demo registration 003",
+  doctor: ["Dr. Shadab Hashmi", "Dr. Simran Rao", "Dr. Kunal Patel"],
+  qualification: ["BDS, Dental Surgeon", "MDS", "BDS, MDS"],
+  reg: ["A-47355", "A-51204", "A-52890"],
+  contact: ["+91 8433 716 158", "+91 00000 00002"],
+  clinic: ["Dr. Shadab Hashmi Dental Clinic", "Andheri Dental Clinic"],
+  address: [
+    "Shop No. 4, 5, Tanwar Garden, Opp. Talao Pali, Shimla Park, Kausa, Mumbra, Thane - 400 612.",
+    "Andheri East, Mumbai",
   ],
-  contact: ["+91 00000 00001", "+91 00000 00002"],
-  clinic: ["Bandra Dental Clinic", "Andheri Dental Clinic"],
-  address: ["Bandra West, Mumbai", "Andheri East, Mumbai"],
   complaint: [
     "Routine check-up",
     "Tooth pain",
@@ -497,18 +496,11 @@ function useTemplate(v) {
 function extraDetails() {
   return (
     '<details class="full visitExtra" ' +
-    (draft.teeth?.length ||
-    draft.plan ||
-    draft.gums ||
-    draft.lab ||
-    draft.clinicalNote
-      ? "open"
-      : "") +
-    "><summary>Teeth, gums, treatment plan & lab work <small>Optional</small></summary><div class=rxgrid>" +
-    rxTeeth() +
-    rxField("gums", "Gum check", "area") +
+    (draft.plan || draft.gums || draft.lab || draft.clinicalNote ? "open" : "") +
+    "><summary>Gums, treatment plan & lab work <small>Optional</small></summary><div class=rxgrid>" +
+    rxField("gums", "Gum / periodontal check", "area") +
     rxField("plan", "Treatment plan", "area") +
-    rxField("clinicalNote", "Visit notes", "area") +
+    rxField("clinicalNote", "Clinical notes", "area") +
     rxField("lab", "Lab order") +
     rxField("labName", "Laboratory") +
     rxField("labDue", "Lab due date", "date") +
@@ -592,14 +584,19 @@ function rememberChoices(r) {
     }
 }
 function doctorDetails(doc) {
-  let i = docs.indexOf(doc);
+  let i = Math.max(0, docs.indexOf(doc));
   return {
     doc,
     doctor: defaults.doctor[i],
     reg: defaults.reg[i],
-    qualification: "BDS",
-    contact: defaults.contact[branch],
-    address: defaults.address[branch],
+    qualification: defaults.qualification[i] || "BDS, Dental Surgeon",
+    contact: defaults.contact[branch] || defaults.contact[0],
+    address: defaults.address[branch] || defaults.address[0],
+    email: i === 0 ? "shadabhashmi7@gmail.com" : "",
+    timings:
+      i === 0
+        ? "Mon–Sat · Mor: 11:00 AM–2:30 PM | Eve: 7:00 PM–10:30 PM"
+        : "",
     ...clinicInfo[branch + doc],
   };
 }

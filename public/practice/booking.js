@@ -699,3 +699,1063 @@ function collectSplit() {
     toast("Recorded " + inr(paid));
   };
 }
+
+const regTitles = [
+  "Mr",
+  "Mrs",
+  "Ms",
+  "Miss",
+  "Master",
+  "Baby",
+  "Dr",
+  "Prof",
+  "Mx",
+  "Rev",
+  "Other",
+];
+const regPhoneCodes = ["+91", "+1", "+44", "+971", "+61", "+65"];
+const regVisitCategories = [
+  "First consultation",
+  "Follow-up",
+  "Routine checkup",
+  "Procedure / Treatment",
+  "Emergency",
+];
+const regServiceTypes = [
+  "Service",
+  "Consultation",
+  "Procedure",
+  "Medication",
+  "Lab",
+];
+let regState = {};
+
+function regSplitPhone(raw = "") {
+  const s = String(raw || "").trim();
+  const code = regPhoneCodes.find((c) => s.startsWith(c)) || "+91";
+  const number = s.startsWith(code) ? s.slice(code.length).trim() : s;
+  return { code, number };
+}
+
+function regDobToAge(dobStr) {
+  if (!dobStr) return { age: "", unit: "Year" };
+  const dob = new Date(dobStr + "T00:00:00");
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  if (isNaN(dob.getTime()) || dob > now) return { age: "", unit: "Year" };
+  let years = now.getFullYear() - dob.getFullYear();
+  let months = now.getMonth() - dob.getMonth();
+  let days = now.getDate() - dob.getDate();
+  if (days < 0) {
+    months -= 1;
+    const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+    days += prevMonth.getDate();
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+  if (years >= 1) return { age: years, unit: "Year" };
+  if (months >= 1) return { age: months, unit: "Month" };
+  return { age: Math.max(0, days), unit: "Day" };
+}
+
+function regAgeToDob(ageVal, unit) {
+  const n = parseInt(ageVal, 10);
+  if (isNaN(n) || n < 0) return "";
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  if (unit === "Year") d.setFullYear(d.getFullYear() - n);
+  else if (unit === "Month") d.setMonth(d.getMonth() - n);
+  else d.setDate(d.getDate() - n);
+  return iso(d);
+}
+
+function regSyncAgeFromDob() {
+  const dob = $("#regBirth")?.value;
+  if (!dob) return;
+  const { age, unit } = regDobToAge(dob);
+  if (age !== "") {
+    $("#regAge").value = age;
+    $("#regAgeUnit").value = unit;
+  }
+}
+
+function regSyncDobFromAge() {
+  const age = $("#regAge")?.value;
+  const unit = $("#regAgeUnit")?.value || "Year";
+  if (age === "" || age == null) return;
+  const computed = regAgeToDob(age, unit);
+  if (computed) $("#regBirth").value = computed;
+}
+
+function regTitleChanged(title) {
+  if (regState.genderManual) return;
+  const g = $("#regGender");
+  if (!g) return;
+  if (title === "Mr" || title === "Master") g.value = "Male";
+  else if (title === "Mrs" || title === "Ms" || title === "Miss")
+    g.value = "Female";
+}
+
+function regRenderSearch(query = "") {
+  const box = $("#regSearchResults");
+  if (!box) return;
+  const q = normalizeSearch(query);
+  if (!q) {
+    box.innerHTML = "";
+    return;
+  }
+  const matches = people
+    .map((pt, i) => ({ pt, i }))
+    .filter(({ pt, i }) =>
+      [pt.name, pt.phone, 1001 + i, "ID" + (1001 + i)].some((v) =>
+        normalizeSearch(v).includes(q),
+      ),
+    )
+    .slice(0, 6);
+  box.innerHTML =
+    matches
+      .map(({ pt, i }) => {
+        const meta = [
+          pt.gender || "",
+          pt.age ? pt.age + (pt.ageUnit ? pt.ageUnit[0].toLowerCase() : "y") : pt.birth ? regDobToAge(pt.birth).age + "y" : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+        return (
+          '<button type=button class=regSearchItem onclick="regSelectExisting(' +
+          i +
+          ')">' +
+          person(
+            i,
+            (meta ? meta + " · " : "") +
+              "ID #" +
+              (1001 + i) +
+              " · " +
+              pt.phone,
+          ) +
+          '<span class=link style="font-size:12px">Select →</span></button>'
+        );
+      })
+      .join("") +
+    '<button type=button class=regAddPatientBtn onclick="regStartNew(\'' +
+    esc(query.trim()).replace(/'/g, "\\'") +
+    '\')">+ Add New Patient "' +
+    esc(query.trim()) +
+    '"</button>';
+}
+
+function regPopulatePatientFields(pt = {}) {
+  const { code, number } = regSplitPhone(pt.phone);
+  $("#regTitle").value = pt.title || "Mr";
+  $("#regName").value = pt.name || "";
+  $("#regPhoneCode").value = code;
+  $("#regPhone").value = number;
+  $("#regGender").value = pt.gender || "Male";
+  $("#regBirth").value = pt.birth || "";
+  if (pt.age != null && pt.age !== "") {
+    $("#regAge").value = pt.age;
+    $("#regAgeUnit").value = pt.ageUnit || "Year";
+  } else if (pt.birth) {
+    regSyncAgeFromDob();
+  } else {
+    $("#regAge").value = "";
+    $("#regAgeUnit").value = "Year";
+  }
+  $("#regAddress").value = pt.address || "";
+  $("#regCountry").value = pt.country || "India";
+  $("#regState").value = pt.state || "";
+  $("#regAlert").value =
+    pt.alert && pt.alert !== "None recorded" ? pt.alert : "";
+}
+
+function regSelectExisting(id) {
+  regState.existingId = id;
+  regState.genderManual = true;
+  const pt = people[id];
+  regPopulatePatientFields(pt);
+  $("#regSearchResults").innerHTML = "";
+  $("#regPatientSearch").value = "";
+  $("#regSelectedBanner").hidden = false;
+  $("#regSelectedBanner").innerHTML =
+    spread(
+      "<b>Existing patient selected:</b> " +
+        esc(pt.name) +
+        " (#" +
+        (1001 + id) +
+        ")",
+      link("Clear / New patient", "regClearExisting()"),
+    );
+}
+
+function regClearExisting() {
+  regState.existingId = null;
+  regState.genderManual = false;
+  $("#regSelectedBanner").hidden = true;
+  $("#regSelectedBanner").innerHTML = "";
+  regPopulatePatientFields({});
+}
+
+function regStartNew(query = "") {
+  regClearExisting();
+  $("#regSearchResults").innerHTML = "";
+  $("#regPatientSearch").value = "";
+  const isDigits = /^[+\d\s()-]+$/.test(query);
+  if (isDigits) {
+    const { code, number } = regSplitPhone(query);
+    $("#regPhoneCode").value = code;
+    $("#regPhone").value = number;
+    $("#regName").focus();
+  } else {
+    $("#regName").value = query;
+    $("#regPhone").focus();
+  }
+}
+
+function regAddServiceRow(name = "", type = "Service", fee = "") {
+  const container = $("#regServiceRows");
+  if (!container) return;
+  container.insertAdjacentHTML(
+    "beforeend",
+    '<div class=regServiceRow>' +
+      '<label class=regSvcCombo>Service Name <span class=regRequired>*</span><input class=regSvcName autocomplete=off placeholder="Select or type service" value="' +
+      esc(name) +
+      '" onfocus="regShowSvcMenu(this)" oninput="regServiceChanged(this)" onblur="regHideSvcMenu(this)"><div class=regSvcDropdown hidden></div></label>' +
+      "<label>Type<select class=regSvcType>" +
+      options(regServiceTypes, type) +
+      "</select></label>" +
+      '<label>Fee (₹) <span class=regRequired>*</span><input class=regSvcFee type=number min=0 step=.01 inputmode=decimal placeholder="0.00" value="' +
+      esc(fee) +
+      '" oninput="regUpdateTotals()"></label>' +
+      '<button type=button class=regIconDel aria-label="Remove service" onclick="regRemoveServiceRow(this)">' +
+      I("X", 16) +
+      "</button></div>",
+  );
+  regUpdateTotals();
+}
+
+function regRemoveServiceRow(btn) {
+  const rows = D.querySelectorAll(".regServiceRow");
+  if (rows.length <= 1) {
+    const rowEl = btn.closest(".regServiceRow");
+    rowEl.querySelector(".regSvcName").value = "";
+    rowEl.querySelector(".regSvcFee").value = "";
+  } else {
+    btn.closest(".regServiceRow").remove();
+  }
+  regUpdateTotals();
+}
+
+function regShowSvcMenu(inputEl) {
+  const menu = inputEl.closest(".regSvcCombo")?.querySelector(".regSvcDropdown");
+  if (!menu) return;
+  const raw = inputEl.value.trim();
+  const q = normalizeSearch(raw);
+  const matches = fees
+    .map(([name, fee], idx) => ({ name, fee, idx }))
+    .filter((item) => !q || normalizeSearch(item.name).includes(q));
+  const exactExists =
+    raw && fees.some(([n]) => serviceKey(n) === serviceKey(raw));
+
+  let html = matches
+    .slice(0, 8)
+    .map(
+      (item) =>
+        '<button type=button class=regSvcOpt onmousedown="event.preventDefault();regPickService(this,' +
+        item.idx +
+        ')"><span>' +
+        esc(item.name) +
+        "</span><small>" +
+        money(item.fee) +
+        "</small></button>",
+    )
+    .join("");
+
+  if (raw && !exactExists) {
+    html +=
+      '<button type=button class="regSvcOpt add" onmousedown="event.preventDefault();regCreateServiceInline(this)">' +
+      I("Plus", 15) +
+      '<span>Add service "' +
+      esc(raw) +
+      '"</span></button>';
+  }
+
+  menu.innerHTML = html || '<div class=bkNone style="padding:8px">Type to add a new service</div>';
+  menu.hidden = false;
+}
+
+function regHideSvcMenu(inputEl) {
+  const menu = inputEl.closest(".regSvcCombo")?.querySelector(".regSvcDropdown");
+  if (menu) menu.hidden = true;
+}
+
+function regPickService(btnEl, idx) {
+  const rowEl = btnEl.closest(".regServiceRow");
+  const nameInput = rowEl.querySelector(".regSvcName");
+  const feeInput = rowEl.querySelector(".regSvcFee");
+  nameInput.value = fees[idx][0];
+  feeInput.value = fees[idx][1];
+  regHideSvcMenu(nameInput);
+  regUpdateTotals();
+}
+
+function regCreateServiceInline(btnEl) {
+  const rowEl = btnEl.closest(".regServiceRow");
+  const nameInput = rowEl.querySelector(".regSvcName");
+  const feeInput = rowEl.querySelector(".regSvcFee");
+  const name = nameInput.value.trim();
+  if (!name) return;
+  const feeVal = Number(feeInput.value || 0);
+  if (!fees.some(([n]) => serviceKey(n) === serviceKey(name))) {
+    fees.push([name, feeVal]);
+    services.push(name);
+  }
+  nameInput.value = name;
+  regHideSvcMenu(nameInput);
+  feeInput.focus();
+  regUpdateTotals();
+  toast('Service "' + name + '" added');
+}
+
+function regServiceChanged(inputEl) {
+  const val = serviceKey(inputEl.value);
+  const match = fees.find(([n]) => serviceKey(n) === val);
+  if (match) {
+    const feeInput = inputEl.closest(".regServiceRow").querySelector(".regSvcFee");
+    feeInput.value = match[1];
+  }
+  regShowSvcMenu(inputEl);
+  regUpdateTotals();
+}
+
+function regAddPayRow(method = "Cash", amount = "") {
+  const rowsEl = $("#regPayRows");
+  if (!rowsEl) return;
+  rowsEl.insertAdjacentHTML(
+    "beforeend",
+    "<div class=bkPayRow><label>Mode <span class=regRequired>*</span><select>" +
+      methodOptions(method) +
+      '</select></label><label>Amount (₹) <span class=regRequired>*</span><input type=number inputmode=decimal min=0 step=.01 placeholder="0.00" value="' +
+      esc(amount) +
+      '" oninput="regUpdateTotals()"></label><button type=button class=regIconDel aria-label="Remove payment" onclick="this.parentElement.remove();regUpdateTotals()">' +
+      I("X", 16) +
+      "</button></div>",
+  );
+  regUpdateTotals();
+}
+
+function regTogglePayAfter() {
+  const checked = $("#regPayAfter")?.checked;
+  const wrap = $("#regPayInputsWrap");
+  const note = $("#regPayAfterNote");
+  if (wrap) wrap.hidden = !!checked;
+  if (note) note.hidden = !checked;
+  regUpdateTotals();
+}
+
+function regFillFullPayment() {
+  if (!$("#regPayRows")?.children.length) regAddPayRow("Cash", "");
+  const rows = [...D.querySelectorAll("#regPayRows .bkPayRow input")];
+  if (!rows.length) return;
+  const { net, paid } = regGetTotals();
+  const last = rows[rows.length - 1];
+  const remaining = Math.max(0, net - paid + paise(last.value));
+  last.value = remaining ? (remaining / 100).toFixed(2).replace(/\.00$/, "") : "";
+  regUpdateTotals();
+}
+
+function regGetTotals() {
+  const gross = [...D.querySelectorAll(".regSvcFee")].reduce(
+    (s, el) => s + paise(el.value),
+    0,
+  );
+  const discount = paise($("#regDiscount")?.value);
+  const net = Math.max(0, gross - discount);
+  const payAfter = !!$("#regPayAfter")?.checked;
+  const paid = payAfter
+    ? 0
+    : [...D.querySelectorAll("#regPayRows .bkPayRow input")].reduce(
+        (s, el) => s + paise(el.value),
+        0,
+      );
+  return { gross, discount, net, paid, left: net - paid, payAfter };
+}
+
+function regUpdateTotals() {
+  const totalEl = $("#regTotalFees");
+  if (!totalEl) return;
+  const { gross, discount, net, paid, left, payAfter } = regGetTotals();
+  totalEl.value = inr(net);
+  const summary = $("#regPaySummary");
+  if (!summary) return;
+  const remColor =
+    left < 0 ? "#c93b55" : left === 0 ? "#078266" : "#ab6309";
+  summary.innerHTML =
+    '<div class=regSummaryRow><span>Services Fee</span><span>' +
+    inr(gross) +
+    "</span></div>" +
+    '<div class=regSummaryRow><span>Discount</span><span>' +
+    inr(Math.min(discount, gross)) +
+    "</span></div>" +
+    (payAfter
+      ? '<div class="regSummaryRow total"><span>Amount Due After Treatment</span><span style="color:#ab6309">' +
+        inr(net) +
+        "</span></div>"
+      : '<div class=regSummaryRow><span>Amount Paid</span><span class=bkGreen>' +
+        inr(paid) +
+        "</span></div>" +
+        '<div class="regSummaryRow total"><span>' +
+        (left < 0 ? "Overpaid" : "Remaining Amount") +
+        '</span><span style="color:' +
+        remColor +
+        '">' +
+        inr(Math.abs(left)) +
+        "</span></div>");
+}
+
+function reg(edit = false) {
+  const current = edit ? patient() : {};
+  regState = {
+    edit,
+    existingId: edit ? p : null,
+    genderManual: edit && !!current.gender,
+  };
+  const serviceOptionsHtml = fees
+    .map(([name]) => '<option value="' + esc(name) + '">')
+    .join("");
+  const searchBlock = edit
+    ? ""
+    : '<section class=bkSection>' +
+      '<label for=regPatientSearch>QUICK SEARCH EXISTING PATIENT DIRECTORY</label>' +
+      '<div class=bkInput style="margin-top:0">' +
+      I("Search", 17) +
+      '<input id=regPatientSearch type=text autocomplete=off placeholder="Search by name, phone number or ID..." oninput="regRenderSearch(this.value)">' +
+      "</div>" +
+      '<div id=regSearchResults class=regSearchList></div>' +
+      '<div id=regSelectedBanner class=regSubtleNote hidden></div>' +
+      "</section>";
+
+  const patientBlock =
+    '<section class=bkSection>' +
+    '<div class=regSectionTitle>I. Patient Information</div>' +
+    '<div class=bkPair>' +
+    "<label>Title<select id=regTitle onchange=\"regTitleChanged(this.value)\">" +
+    options(regTitles, current.title || "Mr") +
+    "</select></label>" +
+    '<label>Full Name <span class=regRequired>*</span><input id=regName required maxlength=90 placeholder="Enter full name"></label>' +
+    "<label>Phone Number <span class=regRequired>*</span><div class=regPhoneWrap><select id=regPhoneCode>" +
+    options(regPhoneCodes, "+91") +
+    '</select><input id=regPhone type=tel required maxlength=16 placeholder="9999999999"></div></label>' +
+    "<label>Gender <span class=regRequired>*</span><select id=regGender onchange=\"regState.genderManual=true\">" +
+    options(["Male", "Female", "Other"], current.gender || "Male") +
+    "</select></label>" +
+    '<label>Age <span class=regRequired>*</span><div class=regAgeWrap><input id=regAge type=number min=0 max=130 placeholder="25" oninput="regSyncDobFromAge()"><select id=regAgeUnit onchange="regSyncDobFromAge()">' +
+    options(["Year", "Month", "Day"], current.ageUnit || "Year") +
+    "</select></div></label>" +
+    '<label>Date of Birth<input id=regBirth type=date max="' +
+    today +
+    '" onchange="regSyncAgeFromDob()"></label>' +
+    '<label class=bkFull>Address<input id=regAddress maxlength=180 placeholder="Enter full address"></label>' +
+    '<label>Country<input id=regCountry maxlength=60 placeholder="India"></label>' +
+    '<label>State (Optional)<input id=regState maxlength=60 placeholder="e.g. Maharashtra"></label>' +
+    '<label class=bkFull>Medical Alerts (Optional)<input id=regAlert maxlength=120 placeholder="None recorded (e.g. Latex allergy, Diabetes)"></label>' +
+    "</div></section>";
+
+  const visitBlock = edit
+    ? ""
+    : '<section class=bkSection>' +
+      '<div class=regSectionTitle>II. Visit Details</div>' +
+      '<div class=bkPair>' +
+      '<label>Appointment Date <span class=regRequired>*</span><input id=regVisitDate type=date required value="' +
+      today +
+      '"></label>' +
+      "<label>Clinic Name <span class=regRequired>*</span><select id=regClinic>" +
+      options(places, places[branch]) +
+      "</select></label>" +
+      "<label>Doctor Name <span class=regRequired>*</span><select id=regDoctor>" +
+      options(docs, docs[0]) +
+      "</select></label>" +
+      "<label>Visit Category <span class=regRequired>*</span><select id=regCategory>" +
+      options(regVisitCategories, regVisitCategories[0]) +
+      "</select></label>" +
+      '<label class=bkFull>Reference<input id=regReference maxlength=100 placeholder="e.g. Walk-in, Dr. Sharma, Google"></label>' +
+      "</div>" +
+      '<div class=bkHead style="margin-top:4px">' +
+      "<b>Services Selection</b>" +
+      B("+ Add Service", "regAddServiceRow()", "link") +
+      "</div>" +
+      '<datalist id=regServiceList>' +
+      serviceOptionsHtml +
+      "</datalist>" +
+      '<div id=regServiceRows class=stack style="gap:10px"></div>' +
+      '<div class=bkPair>' +
+      '<label>Discount Amount (₹)<input id=regDiscount type=number min=0 step=.01 inputmode=decimal value="0" oninput="regUpdateTotals()"></label>' +
+      '<label>Total Fees (₹)<input id=regTotalFees type=text readonly value="₹0" style="background:#f6f8fc;font-weight:700"></label>' +
+      "</div>" +
+      "</section>";
+
+  const paymentBlock = edit
+    ? ""
+    : '<section class=bkSection>' +
+      '<div class=regSectionTitle>III. Payments & Summary</div>' +
+      '<label class=regPayToggle><input id=regPayAfter type=checkbox onchange="regTogglePayAfter()"> Pay amount after treatment (enter amount after visit)</label>' +
+      '<div id=regPayAfterNote class=regSubtleNote hidden>Payment inputs are hidden. This visit will be recorded with payment due after treatment so you can collect the amount after the visit.</div>' +
+      '<div id=regPayInputsWrap class=stack style="gap:10px">' +
+      '<div class=bkHead><b>Payment Rows</b><div class=tools>' +
+      B("Pay in full", "regFillFullPayment()", "link") +
+      B("+ Add More", "regAddPayRow()", "link") +
+      "</div></div>" +
+      '<div id=regPayRows class=stack style="gap:10px"></div>' +
+      "</div>" +
+      '<div id=regPaySummary class=regSummaryCard></div>' +
+      "</section>";
+
+  modal(
+    edit ? "Edit Patient" : "New Patient Registration",
+    "<form id=bkForm>" +
+      searchBlock +
+      patientBlock +
+      visitBlock +
+      paymentBlock +
+      bkFooter(edit ? "Save Patient" : "Complete Registration") +
+      "</form>",
+  );
+  D.className = "bookingDrawer regDrawer";
+
+  if (edit) {
+    regPopulatePatientFields(current);
+  } else {
+    regPopulatePatientFields({});
+    regAddServiceRow(fees[0]?.[0] || "Consultation", "Consultation", fees[0]?.[1] ?? "");
+    regAddPayRow("Cash", "");
+    regUpdateTotals();
+  }
+
+  $("#bkForm").onsubmit = (e) => {
+    e.preventDefault();
+    finishReg();
+  };
+}
+
+function finishReg() {
+  const title = $("#regTitle").value;
+  const name = $("#regName").value.trim();
+  const phoneCode = $("#regPhoneCode").value;
+  const phoneRaw = $("#regPhone").value.trim();
+  const digits = phoneRaw.replace(/\D/g, "");
+  const gender = $("#regGender").value;
+  const ageVal = $("#regAge").value.trim();
+  const ageUnit = $("#regAgeUnit").value;
+  const birth = $("#regBirth").value;
+  const address = $("#regAddress").value.trim();
+  const country = $("#regCountry").value.trim() || "India";
+  const state = $("#regState").value.trim();
+  const alert = $("#regAlert").value.trim() || "None recorded";
+
+  if (!name) return failBooking("Enter the patient's full name.", "#regName");
+  if (digits.length < 10 || digits.length > 15)
+    return failBooking("Enter a valid phone number (10-15 digits).", "#regPhone");
+  if (!ageVal && !birth)
+    return failBooking("Enter the patient's age or date of birth.", "#regAge");
+  if (birth && birth > today)
+    return failBooking("Date of birth must be in the past.", "#regBirth");
+
+  const phone = phoneCode + " " + phoneRaw;
+  const computedAge =
+    ageVal !== "" ? Number(ageVal) : regDobToAge(birth).age;
+  const patientPatch = {
+    title,
+    name,
+    phone,
+    gender,
+    age: computedAge,
+    ageUnit,
+    birth: birth || regAgeToDob(computedAge, ageUnit),
+    address,
+    country,
+    state,
+    alert,
+  };
+
+  if (regState.edit) {
+    Object.assign(people[p], patientPatch);
+    D.close();
+    render();
+    toast("Patient details updated");
+    return;
+  }
+
+  const visitDate = $("#regVisitDate").value;
+  const clinicName = $("#regClinic").value;
+  const doctor = $("#regDoctor").value;
+  const category = $("#regCategory").value;
+  const reference = $("#regReference").value.trim();
+
+  if (!visitDate)
+    return failBooking("Select an appointment date.", "#regVisitDate");
+
+  const svcRows = [...D.querySelectorAll(".regServiceRow")].map((rowEl) => ({
+    name: rowEl.querySelector(".regSvcName").value.trim(),
+    type: rowEl.querySelector(".regSvcType").value,
+    fee: Number(rowEl.querySelector(".regSvcFee").value || 0),
+  }));
+  if (!svcRows.length || svcRows.some((s) => !s.name))
+    return failBooking("Enter a service name for every service row.", ".regSvcName");
+  if (svcRows.some((s) => s.fee < 0 || isNaN(s.fee)))
+    return failBooking("Enter a valid fee for every service.", ".regSvcFee");
+
+  const { net, paid, left, payAfter } = regGetTotals();
+  if (!payAfter && left < 0)
+    return failBooking(
+      "Payment exceeds total fees by " + inr(-left) + ". Check the amounts.",
+    );
+
+  const validPayments = payAfter
+    ? []
+    : [...D.querySelectorAll("#regPayRows .bkPayRow")]
+        .map((rowEl) => ({
+          method: rowEl.querySelector("select").value,
+          amount: Number(rowEl.querySelector("input").value || 0),
+        }))
+        .filter((r) => paise(r.amount) > 0);
+
+  let pid = regState.existingId;
+  if (pid == null) {
+    pid = people.push({ ...patientPatch, balance: 0, pref: "SMS" }) - 1;
+  } else {
+    Object.assign(people[pid], patientPatch);
+  }
+
+  svcRows.forEach((s) => {
+    const existing = fees.find(([n]) => serviceKey(n) === serviceKey(s.name));
+    if (!existing) {
+      fees.push([s.name, s.fee]);
+      services.push(s.name);
+    } else if (!existing[1] && s.fee > 0) {
+      existing[1] = s.fee;
+    }
+  });
+
+  const selectedBranch = Math.max(0, places.indexOf(clinicName));
+  const netFee = net / 100;
+  const apptId = appts.length + 100;
+  const primaryService = svcRows.map((s) => s.name).join(", ");
+  const obj = {
+    id: apptId,
+    p: pid,
+    service: primaryService,
+    services: svcRows,
+    date: visitDate,
+    t: time(0),
+    doc: doctor,
+    room: 1 + Math.max(0, docs.indexOf(doctor)),
+    status: visitDate > today ? "Scheduled" : "Checked in",
+    branch: selectedBranch,
+    category,
+    reference,
+    discount: Number($("#regDiscount").value || 0),
+    fee: netFee > 0 ? netFee : null,
+    payAfterTreatment: payAfter,
+    payments: validPayments,
+  };
+  appts.push(obj);
+
+  const common = {
+    p: pid,
+    branch: selectedBranch,
+    doc: doctor,
+    date: visitDate,
+    appointmentId: apptId,
+  };
+  if (netFee > 0) {
+    transactions.unshift({
+      ...common,
+      type: "Charge",
+      method: primaryService,
+      value: netFee,
+    });
+    if (validPayments.length) {
+      transactions.unshift(
+        ...validPayments.map((r) => ({
+          ...common,
+          type: "Payment",
+          method: r.method,
+          value: -r.amount,
+        })),
+      );
+    }
+  }
+  if (typeof syncBalances === "function") syncBalances();
+
+  branch = selectedBranch;
+  p = pid;
+  when = visitDate;
+  if (page == 11) {
+    visitPatient = p;
+    rxFilter = "";
+  }
+  D.close();
+  render();
+  toast(
+    payAfter
+      ? "Registered · Pay after treatment"
+      : "Registered · " +
+          money(validPayments.reduce((s, r) => s + r.amount, 0)) +
+          " paid",
+  );
+}
+
+let packages = [];
+let pkgSequence = 1;
+const pkgTemplates = [
+  "Orthodontic / Braces Package",
+  "Root Canal + Crown Package",
+  "Dental Implant Package",
+  "Smile Designing Package",
+  "Full Mouth Scaling Package",
+];
+
+function pkgSummary(pkg) {
+  const total = paise(pkg.total);
+  const paid = pkg.visits.reduce((s, v) => s + paise(v.amount), 0);
+  const remaining = Math.max(0, total - paid);
+  const visitCount = pkg.visits.length;
+  const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+  return { total, paid, remaining, visitCount, pct };
+}
+
+function patientPackagesCard(pid) {
+  const list = packages.filter((x) => x.p === pid);
+  return card(
+    stack(
+      spread(
+        "<h2>Treatment packages</h2>",
+        add("Assign package", "openPackageModal(" + pid + ")"),
+      ) +
+        (list.length
+          ? list
+              .map((pkg) => {
+                const s = pkgSummary(pkg);
+                const visitsLabel = pkg.plannedVisits
+                  ? s.visitCount + " / " + pkg.plannedVisits
+                  : String(s.visitCount);
+                return (
+                  '<div class=pkgCard>' +
+                  spread(
+                    "<div><b>" +
+                      esc(pkg.name) +
+                      "</b><br><small>" +
+                      esc(pkg.doc) +
+                      " · " +
+                      esc(places[pkg.branch] || places[0]) +
+                      " · " +
+                      (pkg.payType === "one_time"
+                        ? "1-time payment"
+                        : "Pay per visit") +
+                      "</small></div>",
+                    pill(pkg.status),
+                  ) +
+                  '<div class=pkgStats>' +
+                  '<div class=pkgStat><small>Total Visits</small><b>' +
+                  visitsLabel +
+                  "</b></div>" +
+                  '<div class=pkgStat><small>Paid</small><b class=bkGreen>' +
+                  inr(s.paid) +
+                  " / " +
+                  inr(s.total) +
+                  "</b></div>" +
+                  '<div class=pkgStat><small>Remaining</small><b class="' +
+                  (s.remaining ? "bkAmber" : "bkGreen") +
+                  '">' +
+                  inr(s.remaining) +
+                  "</b></div>" +
+                  "</div>" +
+                  '<div class=pkgBar><span style="width:' +
+                  s.pct +
+                  '%"></span></div>' +
+                  spread(
+                    tools(
+                      B(
+                        "Log visit",
+                        "openPackageVisitModal(" + pkg.id + ")",
+                        "primary",
+                        "Plus",
+                      ) +
+                        (pkg.status !== "Completed"
+                          ? B(
+                              "Mark complete",
+                              "togglePackageStatus(" + pkg.id + ")",
+                              "btn",
+                            )
+                          : B(
+                              "Reopen",
+                              "togglePackageStatus(" + pkg.id + ")",
+                              "btn",
+                            )),
+                    ),
+                    "<small>" + s.pct + "% paid</small>",
+                  ) +
+                  (pkg.visits.length
+                    ? "<details><summary><b>Visit & payment log (" +
+                      pkg.visits.length +
+                      ")</b></summary><br>" +
+                      table(
+                        "Date|Doctor|Visit note|Paid",
+                        pkg.visits
+                          .slice()
+                          .reverse()
+                          .map((v) => [
+                            v.date,
+                            esc(v.doc),
+                            esc(v.note || "Routine package visit"),
+                            v.amount > 0
+                              ? money(v.amount) + " (" + esc(v.mode) + ")"
+                              : "₹0",
+                          ]),
+                      ) +
+                      "</details>"
+                    : "<small>No visits logged yet. Click Log visit to record a daily visit.</small>") +
+                  "</div>"
+                );
+              })
+              .join("")
+          : "<p>No packages assigned yet. Assign a 1-time or pay-per-visit package to track visits and installments.</p>"),
+    ),
+  );
+}
+
+function togglePackageStatus(pkgId) {
+  const pkg = packages.find((x) => x.id === pkgId);
+  if (!pkg) return;
+  pkg.status = pkg.status === "Completed" ? "Active" : "Completed";
+  render();
+  toast("Package marked " + pkg.status.toLowerCase());
+}
+
+function pkgTypeChanged() {
+  const oneTime = $("#pkgPayOneTime")?.checked;
+  const total = Number($("#pkgTotal")?.value || 0);
+  const payInput = $("#pkgInitPay");
+  if (!payInput) return;
+  if (oneTime) {
+    payInput.value = total > 0 ? total : "";
+    payInput.readOnly = true;
+  } else {
+    payInput.readOnly = false;
+    if (Number(payInput.value) === total) payInput.value = "";
+  }
+}
+
+function openPackageModal(pid = p) {
+  const pt = people[pid];
+  if (!pt) return;
+  const tplOptions = pkgTemplates
+    .map((n) => '<option value="' + esc(n) + '">')
+    .join("");
+  modal(
+    "Assign Treatment Package",
+    "<form id=bkForm>" +
+      '<section class=bkSection>' +
+      person(pid, "ID #" + (1001 + pid) + " · " + pt.phone) +
+      '<div class=bkPair>' +
+      '<label class=bkFull>Package Name <span class=regRequired>*</span><input id=pkgName list=pkgTplList required maxlength=90 placeholder="e.g. Root Canal + Crown Package"></label>' +
+      '<datalist id=pkgTplList>' +
+      tplOptions +
+      "</datalist>" +
+      '<label>Total Package Amount (₹) <span class=regRequired>*</span><input id=pkgTotal type=number min=1 step=.01 required placeholder="2000" oninput="pkgTypeChanged()"></label>' +
+      '<label>Planned Total Visits (Optional)<input id=pkgVisits type=number min=1 max=200 placeholder="e.g. 6"></label>' +
+      "<label>Doctor <span class=regRequired>*</span><select id=pkgDoc>" +
+      options(docs, docs[0]) +
+      "</select></label>" +
+      "<label>Clinic <span class=regRequired>*</span><select id=pkgClinic>" +
+      options(places, places[branch]) +
+      "</select></label>" +
+      '<label>Start Date <span class=regRequired>*</span><input id=pkgDate type=date required value="' +
+      today +
+      '"></label>' +
+      "</div></section>" +
+      '<section class=bkSection>' +
+      '<div class=regSectionTitle>Payment Plan</div>' +
+      '<div class=pkgTypeGrid>' +
+      '<label class=pkgTypeOption><input type=radio name=pkgPayType id=pkgPayPerVisit value="per_visit" checked onchange="pkgTypeChanged()"><div><b>Pay per visit / Installments</b><br><small>e.g. ₹300 on every visit</small></div></label>' +
+      '<label class=pkgTypeOption><input type=radio name=pkgPayType id=pkgPayOneTime value="one_time" onchange="pkgTypeChanged()"><div><b>Pay in 1 time</b><br><small>Full package amount today</small></div></label>' +
+      "</div>" +
+      '<div class=bkPair>' +
+      '<label>Payment Today (₹)<input id=pkgInitPay type=number min=0 step=.01 placeholder="0.00"></label>' +
+      "<label>Payment Mode<select id=pkgMode>" +
+      methodOptions("Cash") +
+      "</select></label>" +
+      "</div>" +
+      '<label class=regPayToggle><input id=pkgLogFirst type=checkbox checked> Count today as Visit #1</label>' +
+      "</section>" +
+      bkFooter("Save Package") +
+      "</form>",
+  );
+  D.className = "bookingDrawer";
+  $("#bkForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("#pkgName").value.trim();
+    const total = Number($("#pkgTotal").value || 0);
+    const plannedVisitsRaw = $("#pkgVisits").value.trim();
+    const plannedVisits = plannedVisitsRaw ? parseInt(plannedVisitsRaw, 10) : null;
+    const doc = $("#pkgDoc").value;
+    const selectedBranch = Math.max(0, places.indexOf($("#pkgClinic").value));
+    const startDate = $("#pkgDate").value;
+    const payType = $("#pkgPayOneTime").checked ? "one_time" : "per_visit";
+    const initPay = Number($("#pkgInitPay").value || 0);
+    const mode = $("#pkgMode").value;
+    const logFirst = $("#pkgLogFirst").checked;
+
+    if (!name) return failBooking("Enter a package name.", "#pkgName");
+    if (total <= 0) return failBooking("Enter a valid package amount.", "#pkgTotal");
+    if (initPay < 0 || paise(initPay) > paise(total))
+      return failBooking("Initial payment cannot exceed total package amount.", "#pkgInitPay");
+
+    const visits = [];
+    if (logFirst || initPay > 0) {
+      visits.push({
+        date: startDate,
+        doc,
+        note: "Package started" + (logFirst ? " (Visit #1)" : ""),
+        amount: initPay,
+        mode,
+      });
+    }
+
+    const pkg = {
+      id: pkgSequence++,
+      p: pid,
+      branch: selectedBranch,
+      name,
+      total,
+      plannedVisits,
+      doc,
+      startDate,
+      payType,
+      visits,
+      status:
+        paise(initPay) >= paise(total) && (!plannedVisits || visits.length >= plannedVisits)
+          ? "Completed"
+          : "Active",
+    };
+    packages.unshift(pkg);
+
+    const common = { p: pid, branch: selectedBranch, doc, date: startDate };
+    transactions.unshift({
+      ...common,
+      type: "Charge",
+      method: "Package: " + name,
+      value: total,
+    });
+    if (initPay > 0) {
+      transactions.unshift({
+        ...common,
+        type: "Payment",
+        method: mode,
+        value: -initPay,
+      });
+    }
+    if (typeof syncBalances === "function") syncBalances();
+
+    branch = selectedBranch;
+    p = pid;
+    D.close();
+    render();
+    toast("Package assigned · " + money(initPay) + " paid");
+  };
+}
+
+function openPackageVisitModal(pkgId) {
+  const pkg = packages.find((x) => x.id === pkgId);
+  if (!pkg) return;
+  const s = pkgSummary(pkg);
+  const remRupees = (s.remaining / 100).toFixed(2).replace(/\.00$/, "");
+  modal(
+    "Log Package Visit",
+    "<form id=bkForm>" +
+      '<section class=bkSection>' +
+      spread(
+        "<div><b>" + esc(pkg.name) + "</b><br><small>" + esc(people[pkg.p].name) + "</small></div>",
+        pill("Visit #" + (s.visitCount + 1)),
+      ) +
+      '<div class=pkgStats>' +
+      '<div class=pkgStat><small>Visits Logged</small><b>' +
+      s.visitCount +
+      (pkg.plannedVisits ? " / " + pkg.plannedVisits : "") +
+      "</b></div>" +
+      '<div class=pkgStat><small>Total Paid</small><b class=bkGreen>' +
+      inr(s.paid) +
+      "</b></div>" +
+      '<div class=pkgStat><small>Remaining</small><b class="' +
+      (s.remaining ? "bkAmber" : "bkGreen") +
+      '">' +
+      inr(s.remaining) +
+      "</b></div>" +
+      "</div>" +
+      '<div class=bkPair>' +
+      '<label>Visit Date <span class=regRequired>*</span><input id=pvDate type=date required value="' +
+      today +
+      '"></label>' +
+      "<label>Doctor <span class=regRequired>*</span><select id=pvDoc>" +
+      options(docs, pkg.doc) +
+      "</select></label>" +
+      '<label class=bkFull>Treatment / Visit Note<input id=pvNote maxlength=120 placeholder="e.g. Dressing, wire tightening, follow-up"></label>' +
+      '<label>Payment on This Visit (₹)<input id=pvAmount type=number min=0 step=.01 placeholder="' +
+      (s.remaining ? "e.g. 300" : "0.00") +
+      '" value=""></label>' +
+      "<label>Payment Mode<select id=pvMode>" +
+      methodOptions("Cash") +
+      "</select></label>" +
+      "</div>" +
+      (s.remaining
+        ? "<small>Remaining balance: " + inr(s.remaining) + " (leave payment 0 if paying later or already paid in 1 time).</small>"
+        : "<small>Package is already paid in full. Logging this visit updates visit count only.</small>") +
+      "</section>" +
+      bkFooter("Save Visit") +
+      "</form>",
+  );
+  D.className = "bookingDrawer";
+  $("#bkForm").onsubmit = (e) => {
+    e.preventDefault();
+    const visitDate = $("#pvDate").value;
+    const doc = $("#pvDoc").value;
+    const note = $("#pvNote").value.trim() || "Package visit #" + (s.visitCount + 1);
+    const amount = Number($("#pvAmount").value || 0);
+    const mode = $("#pvMode").value;
+
+    if (!visitDate) return failBooking("Select a visit date.", "#pvDate");
+    if (amount < 0) return failBooking("Enter a valid payment amount.", "#pvAmount");
+    if (paise(amount) > s.remaining)
+      return failBooking("Payment exceeds remaining package balance (" + inr(s.remaining) + ").", "#pvAmount");
+
+    pkg.visits.push({ date: visitDate, doc, note, amount, mode });
+    if (amount > 0) {
+      transactions.unshift({
+        p: pkg.p,
+        branch: pkg.branch,
+        doc,
+        date: visitDate,
+        type: "Payment",
+        method: mode,
+        value: -amount,
+      });
+      if (typeof syncBalances === "function") syncBalances();
+    }
+    const updated = pkgSummary(pkg);
+    if (
+      updated.remaining === 0 &&
+      (!pkg.plannedVisits || updated.visitCount >= pkg.plannedVisits)
+    ) {
+      pkg.status = "Completed";
+    }
+    D.close();
+    render();
+    toast(
+      "Visit #" +
+        updated.visitCount +
+        " logged" +
+        (amount > 0 ? " · " + money(amount) + " paid" : ""),
+    );
+  };
+}

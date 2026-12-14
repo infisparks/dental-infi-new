@@ -6,6 +6,9 @@ dialog.bookingDrawer {
   scrollbar-width: thin;
   scrollbar-color: #d4d8e6 transparent;
 }
+dialog.bookingDrawer.regDrawer {
+  width: min(760px, 100vw);
+}
 .bookingDrawer > .spread:first-child {
   margin: 0;
   padding: 16px 22px;
@@ -318,4 +321,273 @@ dialog.bookingDrawer {
 }
 .bkServiceGrid:has(+ #createService:not([hidden])) {
   display: none;
+}
+.regSectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--purple);
+  border-left: 3px solid var(--purple);
+  padding-left: 8px;
+  margin-bottom: 2px;
+}
+.regPhoneWrap,
+.regAgeWrap {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+.regAgeWrap {
+  grid-template-columns: minmax(0, 1fr) 110px;
+}
+.regServiceRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) 130px 115px 38px;
+  gap: 10px;
+  align-items: end;
+}
+.regIconDel {
+  width: 38px;
+  height: 41px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #f2cdd4;
+  background: #fff6f7;
+  color: #c93b55;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.regIconDel:hover {
+  background: #ffe8ec;
+}
+.regSearchList {
+  display: grid;
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.regSearchItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e1e5ef;
+  border-radius: 10px;
+  background: #fbfcff;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+.regSearchItem:hover {
+  border-color: var(--purple);
+  background: #f5f3ff;
+}
+.regAddPatientBtn {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--purple);
+  border-radius: 10px;
+  background: #faf9ff;
+  color: var(--purple);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: center;
+}
+.regAddPatientBtn:hover {
+  background: #f3f0ff;
+}
+.regPayToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  background: #f8f9fc;
+  border: 1px solid #e1e5ef;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  color: #1f2c43;
+}
+.regPayToggle input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+.regSummaryCard {
+  background: #f8f9fc;
+  border: 1px solid #e1e5ef;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+.regSummaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #4b5870;
+}
+.regSummaryRow.total {
+  border-top: 1px solid #e1e5ef;
+  padding-top: 8px;
+  margin-top: 2px;
+  font-weight: 700;
+  color: #111827;
+  font-size: 15px;
+}
+.regSubtleNote {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  border: 1px solid #e4ddff;
+  color: #4c3b99;
+  font-size: 13px;
+}
+.regRequired {
+  color: #c93b55;
+}
+.regSvcCombo {
+  position: relative;
+}
+.regSvcDropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  background: #ffffff;
+  border: 1px solid #dce1eb;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px #11193714;
+  max-height: 210px;
+  overflow: auto;
+  padding: 5px;
+  display: grid;
+  gap: 3px;
+}
+.regSvcOpt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  color: #1f2c43;
+  cursor: pointer;
+}
+.regSvcOpt:hover {
+  background: #f5f3ff;
+  color: var(--purple);
+}
+.regSvcOpt.add {
+  color: var(--purple);
+  font-weight: 600;
+  background: #faf9ff;
+  border: 1px dashed #d6ccff;
+  justify-content: flex-start;
+}
+.regSvcOpt.add:hover {
+  background: #f0ebff;
+}
+.pkgCard {
+  border: 1px solid #e1e5ef;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #fbfcff;
+  display: grid;
+  gap: 10px;
+}
+.pkgStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pkgStat {
+  background: #ffffff;
+  border: 1px solid #e6e9f2;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.pkgStat small {
+  display: block;
+  font-size: 11px;
+  color: #6b7280;
+}
+.pkgStat b {
+  font-size: 14px;
+  color: #111827;
+}
+.pkgBar {
+  height: 6px;
+  background: #e6e9f2;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.pkgBar > span {
+  display: block;
+  height: 100%;
+  background: var(--purple);
+  border-radius: 99px;
+}
+.pkgTypeGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pkgTypeOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #dce1eb;
+  border-radius: 10px;
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 13px;
+}
+.pkgTypeOption input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--purple);
+}
+.pkgTypeOption:has(input:checked) {
+  border-color: var(--purple);
+  background: #f5f3ff;
+}
+@media (max-width: 600px) {
+  .pkgStats,
+  .pkgTypeGrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .bkPair {
+    grid-template-columns: 1fr;
+  }
+  .regServiceRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .regServiceRow > :first-child {
+    grid-column: 1 / -1;
+  }
+  .regServiceRow > :last-child {
+    justify-self: end;
+  }
 }

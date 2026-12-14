@@ -39,8 +39,8 @@ const names =
     Engagement: [3, 16, 17, 18, 19],
     Practice: [20, 21, 23],
   },
-  places = ["Bandra", "Andheri"],
-  docs = ["Dr. A. Mehta", "Dr. S. Rao", "Dr. K. Patel"],
+  places = ["Mumbra, Thane", "Andheri"],
+  docs = ["Dr. Shadab Hashmi", "Dr. S. Rao", "Dr. K. Patel"],
   people =
     "Aarav Sharma|Priya Kapoor|Rohan Verma|Sneha Iyer|Kabir Khan|Ananya Joshi|Arjun Nair|Meera Desai|Vikram Shah|Sara Ali|Neel Rao|Diya Gupta|Ishaan Das|Riya Singh|Dev Patel|Aditya Jain|Zoya Sheikh|Ravi Roy|Asha Kumar|Sam Paul|Karan Soni|Varun Kumar|Tara Seth|Simran Gill"
       .split("|")
@@ -546,28 +546,6 @@ function waitAdd() {
     if (!wait.includes(+i)) wait.push(+i);
   });
 }
-function reg(edit = false) {
-  let a = edit ? patient() : {};
-  form(
-    edit ? "Edit patient" : "New patient",
-    input("Full name", a.name) +
-      input("Date of birth", a.birth, "date") +
-      input("Mobile", a.phone, "tel") +
-      input("Medical alerts", a.alert || "None recorded") +
-      sel("Contact preference", ["SMS", "Email", "Phone"], a.pref),
-    (name, birth, phone, alert, pref) => {
-      if (birth > iso(date)) return "Use a past date.";
-      Object.assign(a, { name, birth, phone, alert, pref });
-      if (!edit) {
-        p = people.push({ ...a, balance: 0 }) - 1;
-        if (page == 11) {
-          visitPatient = p;
-          rxFilter = "";
-        } else page = 26;
-      }
-    },
-  );
-}
 function directory() {
   return (
     heading("Patients", add("New patient", "reg()")) +
@@ -600,26 +578,37 @@ function directoryRows() {
 function overview() {
   let a = patient();
   return split(
-    card(
-      spread("<h2>Visit history</h2>", bookBtn()) +
-        table(
-          "Date|Treatment|Status",
-          appts
-            .filter((x) => x.p == p)
-            .map((x) => [x.date, esc(x.service), pill(x.status)]),
-        ),
+    stack(
+      card(
+        spread("<h2>Visit history</h2>", bookBtn()) +
+          table(
+            "Date|Treatment|Status",
+            appts
+              .filter((x) => x.p == p)
+              .map((x) => [x.date, esc(x.service), pill(x.status)]),
+          ),
+      ) +
+        (typeof patientRxHistoryCard === "function"
+          ? patientRxHistoryCard(p)
+          : "") +
+        (typeof patientPackagesCard === "function"
+          ? patientPackagesCard(p)
+          : ""),
     ),
     card(
       stack(
         spread("<h2>Patient details</h2>", link("Edit", "reg(true)")) +
-          "<p>Born " +
-          a.birth +
+          "<p>" +
+          (a.title ? esc(a.title) + " · " : "") +
+          (a.gender ? esc(a.gender) + " · " : "") +
+          (a.birth ? "Born " + esc(a.birth) : a.age ? esc(a.age) + " " + esc(a.ageUnit || "Year") : "") +
           "<br>" +
           esc(a.phone) +
           " · " +
           (a.pref || "SMS") +
+          (a.address ? "<br>" + esc(a.address) : "") +
           "<br>" +
-          esc(a.alert) +
+          esc(a.alert || "None recorded") +
           "</p><h3>Outstanding · " +
           money(a.balance) +
           "</h3>" +
@@ -797,7 +786,7 @@ let records = {
   ],
   20: [
     "Team member|Role|Shift|Status",
-    "Aditi Mehta|Dentist|9 AM – 5 PM|Active",
+    "Dr. Shadab Hashmi|BDS, Dental Surgeon|11 AM – 2:30 PM, 7 PM – 10:30 PM|Active",
     "Simran Rao|Dentist|10 AM – 6 PM|Active",
     "Kunal Patel|Dentist|9 AM – 5 PM|Active",
   ],
@@ -1422,7 +1411,7 @@ function team() {
       () =>
         card(
           stack(
-            "<h2>Dr. Aditi Mehta</h2><p>" +
+            "<h2>Dr. Shadab Hashmi</h2><p>" +
               (clocked ? "On shift since " + clocked : "Off shift") +
               "</p>" +
               B(

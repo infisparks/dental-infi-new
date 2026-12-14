@@ -31,7 +31,9 @@ function newRx(id) {
         p,
         branch,
         date: today,
-        clinic: places[branch] + " Dental Clinic",
+        clinic:
+          (typeof defaults !== "undefined" && defaults.clinic[branch]) ||
+          places[branch] + " Dental Clinic",
         ...doctorDetails(dentist),
         meds: [{}],
         status: "Draft",
@@ -89,20 +91,39 @@ function drawRx() {
     fields = rxField;
   let top = card(
     stack(
-      spread(
-        person(x.p, "ID " + (1001 + x.p) + " · " + a.phone),
+      '<div class=rxPatientBar>' +
+        person(
+          x.p,
+          [
+            "ID #" + (1001 + x.p),
+            a.gender || x.sex,
+            a.age ? a.age + (a.ageUnit ? a.ageUnit[0].toLowerCase() : "y") : "",
+            a.phone,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ) +
+        '<div class=rxMetaChips>' +
+        '<span class=rxChip>' + esc(pretty(x.date)) + "</span>" +
+        '<span class=rxChip>' + esc(x.doc || x.doctor) + "</span>" +
+        '<span class=rxChip>' + esc(x.clinic) + "</span>" +
         '<span class="pill ' +
-          (a.alert == "None recorded" ? "green" : "orange") +
-          '">' +
-          esc(a.alert == "None recorded" ? "No alerts recorded" : a.alert) +
-          "</span>",
-      ) +
+        (a.alert == "None recorded" ? "green" : "orange") +
+        '">' +
+        esc(a.alert == "None recorded" ? "No alerts" : a.alert) +
+        "</span>" +
+        "</div></div>" +
         "<div class=rxgrid>" +
-        fields("date", "Visit date", "date") +
-        fields("doc", "Dentist") +
-        fields("sex", "Gender", "text", "Optional") +
         visitTemplate() +
         "</div>",
+    ),
+  );
+  let dentalChart = card(
+    stack(
+      spread(
+        "<h3>" + I("Stethoscope", 19) + "Dental Chart & Affected Teeth</h3>",
+        "<small>Upper (1–16) · Lower (32–17)</small>",
+      ) + rxTeeth(),
     ),
   );
   let practitioner = card(
@@ -115,45 +136,61 @@ function drawRx() {
       fields("address", "Clinic address") +
       "</div></details>",
   );
+  let medCell = (key, hint, m, i) =>
+    '<td><span class="rxEntry"><input autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" data-key="' +
+    key +
+    '" data-index="' +
+    i +
+    '" placeholder="' +
+    esc(hint) +
+    '" value="' +
+    esc(m[key] || "") +
+    '">' +
+    I("ChevronDown", 14) +
+    "</span></td>";
   let medicines = card(
     spread(
-      "<h3>" + I("Pill", 19) + "Medicines</h3>",
+      "<h3>" + I("Pill", 19) + "Rx / Medicines</h3>",
       B("Add medicine", "addMed()", "link", "Plus"),
     ) +
-      x.meds
-        .map(
-          (m, i) =>
-            "<div class=medicine>" +
-            spread(
-              "<b>Medicine " + (i + 1) + "</b>",
-              B(
-                "Remove",
-                "draft.meds.splice(" + i + ",1);drawRx()",
-                "link",
-                "Trash2",
-              ),
-            ) +
-            "<div class=rxgrid>" +
-            rxFields.map(([k, l, h]) => fields(k, l, "text", h, i)).join("") +
-            "</div></div>",
-        )
-        .join("") +
       (x.meds.length
-        ? B("Add another medicine", "addMed()", "btn", "Plus")
-        : "<p>No medicines. You can save advice only.</p>"),
+        ? '<div class=rxMedTableWrap><table class=rxMedTable><thead><tr><th>#</th><th>Medicine</th><th>Dose</th><th>Frequency</th><th>Duration</th><th>Timing</th><th></th></tr></thead><tbody>' +
+          x.meds
+            .map(
+              (m, i) =>
+                "<tr><td><b>" +
+                (i + 1) +
+                "</b></td>" +
+                medCell("name", "e.g. Amoxicillin 500mg", m, i) +
+                medCell("dose", "1 tab", m, i) +
+                medCell("frequency", "1-0-1", m, i) +
+                medCell("duration", "5 days", m, i) +
+                medCell("timing", "After food", m, i) +
+                '<td><button type=button class=regIconDel style="width:32px;height:32px" aria-label="Remove medicine" onclick="draft.meds.splice(' +
+                i +
+                ',1);drawRx();paintRx()">' +
+                I("Trash2", 15) +
+                "</button></td></tr>",
+            )
+            .join("") +
+          "</tbody></table></div>"
+        : "<p>No medicines. You can save clinical notes or advice only.</p>") +
+      '<div style="margin-top:10px">' +
+      B("Add medicine", "addMed()", "btn", "Plus") +
+      "</div>",
   );
   let clinical = rxSection(
-    "Visit details",
-    fields("complaint", "Reason for visit", "area") +
-      fields("diagnosis", "Findings / diagnosis", "area") +
-      fields("treatment", "Treatment today", "area") +
+    "Clinical Assessment",
+    fields("complaint", "Chief complaint / reason for visit", "area") +
+      fields("diagnosis", "Clinical findings / diagnosis", "area") +
+      fields("treatment", "Treatment done today", "area") +
       extraDetails() +
       fileArea(),
   );
   let care = rxSection(
     "Advice & follow-up",
-    fields("tests", "Tests or referrals", "area") +
-      fields("advice", "Instructions for the patient", "area") +
+    fields("tests", "Investigations / X-rays / referrals", "area") +
+      fields("advice", "Post-treatment instructions", "area") +
       fields("follow", "Review date", "date") +
       '<div class="full radioTools">' +
       [3, 7, 14, 30]
@@ -167,7 +204,7 @@ function drawRx() {
     D.firstElementChild.outerHTML +
     rxStepsBar() +
     "<div class=rxbody>" +
-    stack(top + practitioner + clinical + medicines + care + inkSection()) +
+    stack(top + dentalChart + clinical + medicines + care + practitioner + inkSection()) +
     "<div class=rxpreview>" +
     spread(
       "<h3>Print preview</h3>",
@@ -196,7 +233,7 @@ function drawRx() {
 function addMed() {
   draft.meds.push({});
   drawRx();
-  const input = D.querySelector(".medicine:last-of-type input");
+  const input = D.querySelector(".rxMedTable tbody tr:last-child input");
   input?.scrollIntoView({ block: "center" });
   input?.focus({ preventScroll: true });
 }
@@ -373,85 +410,137 @@ function makePages(r) {
   pageStart();
   textBlock(r.clinic, 22, true);
   textBlock(
-    [r.address, r.contact].filter(Boolean).join("  ·  "),
-    13,
+    [r.address, r.contact, r.email].filter(Boolean).join("  ·  "),
+    12,
     false,
     gray,
   );
+  if (r.timings)
+    textBlock(r.timings, 12, false, gray);
   textBlock(
-    [r.doctor, r.qualification, r.reg ? "Reg. " + r.reg : ""]
+    [r.doctor, r.qualification, r.reg ? "Reg: " + r.reg : ""]
       .filter(Boolean)
       .join("  ·  "),
     15,
     true,
   );
-  y += 5;
+  y += 6;
   line(y);
-  y += 28;
-  let age =
-    Number(r.date.slice(0, 4)) -
-    Number(a.birth.slice(0, 4)) -
-    (r.date.slice(5) < a.birth.slice(5) ? 1 : 0);
-  space(84);
+  y += 18;
+  let computedAge =
+    a.age != null && a.age !== ""
+      ? a.age + " " + (a.ageUnit ? a.ageUnit.toLowerCase() + (a.age == 1 ? "" : "s") : "yrs")
+      : a.birth
+        ? Number(r.date.slice(0, 4)) -
+          Number(a.birth.slice(0, 4)) -
+          (r.date.slice(5) < a.birth.slice(5) ? 1 : 0) +
+          " yrs"
+        : "";
+  space(110);
+  const boxTop = y;
+  const hasAlert = a.alert && a.alert != "None recorded";
+  const boxHeight = (a.address ? 76 : 56) + (hasAlert ? 22 : 0);
+  ctx.fillStyle = "#f7f8fc";
+  ctx.fillRect(46, boxTop, 702, boxHeight);
+  ctx.strokeStyle = "#e1e5ef";
+  ctx.strokeRect(46, boxTop, 702, boxHeight);
+  y = boxTop + 22;
   textBlock(
     [
-      a.name,
-      a.birth && age >= 0 ? age + " yrs" : "",
-      r.sex,
-      "ID " + (1001 + r.p),
+      (a.title ? a.title + " " : "") + a.name,
+      computedAge,
+      a.gender || r.sex,
+      "UHID #" + (1001 + r.p),
     ]
       .filter(Boolean)
       .join("   ·   "),
-    17,
+    16,
     true,
+    ink,
+    14,
   );
   textBlock(
-    [a.phone, r.date && pretty(r.date)].filter(Boolean).join("   ·   "),
-    14,
+    [a.phone, r.date && "Date: " + pretty(r.date)].filter(Boolean).join("   ·   "),
+    13,
     false,
     gray,
+    14,
   );
-  if (a.alert && a.alert != "None recorded")
-    textBlock("Alert: " + a.alert, 14, true, "#ab4a34");
-  section("Reason for visit", r.complaint);
-  section("Diagnosis", r.diagnosis);
-  if (r.teeth?.length) section("Select affected teeth", r.teeth.join(", "));
-  section("Treatment", r.treatment);
-  section("Gum check", r.gums);
+  if (a.address)
+    textBlock("Address: " + a.address, 13, false, gray, 14);
+  if (hasAlert)
+    textBlock("Medical Alert: " + a.alert, 13, true, "#b43728", 14);
+  y = boxTop + boxHeight + 18;
+
+  section("Chief complaint / reason for visit", r.complaint);
+  section("Clinical findings / diagnosis", r.diagnosis);
+  if (r.teeth?.length) {
+    space(112);
+    y += 6;
+    textBlock("DENTAL CHART / AFFECTED TEETH", 12, true, purple);
+    textBlock("Selected Teeth: " + r.teeth.map((t) => "#" + t).join(", "), 14, true, ink);
+    const drawMiniArch = (nums, archY) => {
+      nums.forEach((n, idx) => {
+        const xPos = 46 + idx * 42 + (idx >= 8 ? 14 : 0);
+        const active = r.teeth.includes(n);
+        ctx.fillStyle = active ? "#5f42d9" : "#f4f6fb";
+        ctx.fillRect(xPos, archY, 36, 22);
+        ctx.strokeStyle = active ? "#5f42d9" : "#d6dce8";
+        ctx.strokeRect(xPos, archY, 36, 22);
+        font(11, true);
+        ctx.fillStyle = active ? "#ffffff" : "#4b5870";
+        const tw = ctx.measureText(String(n)).width;
+        ctx.fillText(String(n), xPos + (36 - tw) / 2, archY + 15);
+      });
+    };
+    drawMiniArch(Array.from({ length: 16 }, (_, i) => i + 1), y);
+    drawMiniArch(Array.from({ length: 16 }, (_, i) => 32 - i), y + 26);
+    y += 60;
+  }
+  section("Treatment done today", r.treatment);
+  section("Gum / periodontal check", r.gums);
   section("Treatment plan", r.plan);
   if (r.lab)
     section(
       "Lab work",
-      [r.lab, r.labName, r.labDue && pretty(r.labDue)]
+      [r.lab, r.labName, r.labDue && "Due: " + pretty(r.labDue)]
         .filter(Boolean)
         .join(" · "),
     );
-  section("Visit notes", r.clinicalNote);
+  section("Clinical notes", r.clinicalNote);
   let meds = r.meds.filter((m) => Object.values(m).some(Boolean));
   if (meds.length) {
-    space(95);
-    y += 12;
-    textBlock("Rx   /   Medicines", 18, true, purple);
+    space(110);
+    y += 10;
+    textBlock("Rx   /   PRESCRIBED MEDICINES", 15, true, purple);
+    ctx.fillStyle = "#f3f4fa";
+    ctx.fillRect(46, y, 702, 26);
+    ctx.strokeStyle = "#dfe4ef";
+    ctx.strokeRect(46, y, 702, 26);
+    txt("#", 54, y + 17, 12, true, gray);
+    txt("Medicine & Strength", 80, y + 17, 12, true, gray);
+    txt("Dose / Route", 330, y + 17, 12, true, gray);
+    txt("Frequency & Timing", 460, y + 17, 12, true, gray);
+    txt("Duration / Qty", 620, y + 17, 12, true, gray);
+    y += 34;
     meds.forEach((m, i) => {
-      space(70);
-      textBlock(
-        i + 1 + ".  " + [m.name, m.strength].filter(Boolean).join("  ·  "),
-        16,
-        true,
-      );
-      textBlock(
-        rxFields
-          .slice(2, -1)
-          .filter(([k]) => m[k])
-          .map(([k, l]) => l + ": " + m[k])
-          .join("   ·   "),
-        14,
-        false,
-        ink,
-        22,
-      );
-      textBlock(m.instructions, 14, false, gray, 22);
-      y += 8;
+      space(56);
+      const medTitle = [m.name, m.strength].filter(Boolean).join(" · ") || "—";
+      const doseRoute = [m.dose, m.route].filter(Boolean).join(" · ") || "—";
+      const freqTime = [m.frequency, m.timing].filter(Boolean).join(" · ") || "—";
+      const durQty = [m.duration, m.quantity].filter(Boolean).join(" · ") || "—";
+      txt(String(i + 1) + ".", 54, y + 14, 13, true, ink);
+      txt(medTitle.slice(0, 32), 80, y + 14, 13, true, ink);
+      txt(doseRoute.slice(0, 18), 330, y + 14, 12, false, ink);
+      txt(freqTime.slice(0, 22), 460, y + 14, 12, false, ink);
+      txt(durQty.slice(0, 18), 620, y + 14, 12, false, ink);
+      y += 22;
+      if (m.instructions) {
+        textBlock("Note: " + m.instructions, 12, false, gray, 34);
+      }
+      ctx.fillStyle = "#eceff6";
+      ctx.fillRect(46, y + 2, 702, 1);
+      y += 10;
     });
   }
   section("Investigations / referrals", r.tests);
@@ -759,25 +848,237 @@ function chooseTooth(n) {
   D.querySelectorAll("[data-tooth]").forEach((x) =>
     x.classList.toggle("on", draft.teeth.includes(+x.dataset.tooth)),
   );
+  const bar = $("#rxSelectedTeethBar");
+  if (bar) bar.innerHTML = rxSelectedTeethHtml();
   paintRx();
 }
+function clearTeeth() {
+  draft.teeth = [];
+  D.querySelectorAll("[data-tooth]").forEach((x) => x.classList.remove("on"));
+  const bar = $("#rxSelectedTeethBar");
+  if (bar) bar.innerHTML = rxSelectedTeethHtml();
+  paintRx();
+}
+function rxSelectedTeethHtml() {
+  const list = draft.teeth || [];
+  return list.length
+    ? "<span><b>Selected Teeth:</b> " +
+        list.map((t) => "#" + t).join(", ") +
+        "</span>" +
+        B("Clear", "clearTeeth()", "link")
+    : "<span>Click any tooth above to mark affected or treated teeth</span>";
+}
 function rxTeeth() {
+  const upper = Array.from({ length: 16 }, (_, i) => i + 1);
+  const lower = Array.from({ length: 16 }, (_, i) => 32 - i);
+  const renderRow = (nums, isLower) =>
+    '<div class=rxArchRow>' +
+    nums
+      .map((n, idx) => {
+        const art =
+          typeof toothArt === "function"
+            ? toothArt(idx, isLower)
+            : "";
+        const btn =
+          '<button type=button data-tooth="' +
+          n +
+          '" class="rxToothBtn ' +
+          (draft.teeth?.includes(n) ? "on" : "") +
+          '" onclick="chooseTooth(' +
+          n +
+          ')">' +
+          (isLower ? art + "<span>" + n + "</span>" : "<span>" + n + "</span>" + art) +
+          "</button>";
+        return idx === 8 ? '<div class=rxArchMid></div>' + btn : btn;
+      })
+      .join("") +
+    "</div>";
   return (
-    '<details class="full teethpick"><summary>Select affected teeth</summary><div class="toothPickGrid">' +
-    Array.from({ length: 32 }, (_, i) => {
-      let n = i < 16 ? i + 1 : 48 - i;
-      return (
-        '<button type=button data-tooth="' +
-        n +
-        '" class="' +
-        (draft.teeth?.includes(n) ? "on" : "") +
-        '" onclick="chooseTooth(' +
-        n +
-        ')">' +
-        n +
-        "</button>"
-      );
-    }).join("") +
-    "</div></details>"
+    '<div class=rxArchWrap>' +
+    renderRow(upper, false) +
+    renderRow(lower, true) +
+    "</div>" +
+    '<div id=rxSelectedTeethBar class=rxSelectedBar>' +
+    rxSelectedTeethHtml() +
+    "</div>"
   );
 }
+
+function openPatientRx(pid, rxId = null) {
+  p = pid;
+  visitPatient = pid;
+  page = 11;
+  if (rxId != null) newRx(rxId);
+  else newRx();
+}
+
+function patientRxHistoryCard(pid) {
+  const list = rxList.filter((r) => r.p === pid && r.branch === branch);
+  return card(
+    stack(
+      spread(
+        "<h2>Prescription history</h2>",
+        add("New prescription", "openPatientRx(" + pid + ")"),
+      ) +
+        (list.length
+          ? table(
+              "Date|Chief complaint / Diagnosis|Teeth|Medicines|Status|Actions",
+              list.map((r) => [
+                r.date,
+                esc(r.complaint || r.diagnosis || "Dental consultation"),
+                r.teeth?.length ? r.teeth.map((t) => "#" + t).join(", ") : "—",
+                r.meds?.filter((m) => m.name).length
+                  ? r.meds
+                      .filter((m) => m.name)
+                      .map((m) => esc(m.name))
+                      .join(", ")
+                  : "Advice only",
+                pill(r.status || "Ready"),
+                tools(
+                  B("Open", "openPatientRx(" + pid + "," + r.id + ")", "link") +
+                    B("Print", "exportSaved(" + r.id + ",true)", "link", "Printer"),
+                ),
+              ]),
+            )
+          : "<p>No prescriptions recorded yet for this patient.</p>"),
+    ),
+  );
+}
+
+(function seedPrescriptions() {
+  if (rxList.length || typeof people === "undefined") return;
+  const samples = [
+    {
+      p: 0,
+      offset: -5,
+      teeth: [14, 15],
+      complaint: "Severe throbbing pain in upper right back tooth",
+      diagnosis: "Acute irreversible pulpitis (#14), Deep caries (#15)",
+      treatment: "Access opening & pulp extirpation done for #14; temporary dressing placed",
+      gums: "Mild localized gingivitis",
+      plan: "Complete RCT #14 followed by Zirconia crown; composite restoration #15",
+      tests: "IOPA X-ray #14, #15",
+      advice: "Avoid chewing from right side. Warm saline rinses twice daily.",
+      followOffset: 3,
+      reason: "Obturation & crown prep",
+      meds: [
+        { name: "Augmentin 625 Duo", dose: "1 tab", frequency: "1-0-1", duration: "5 days", timing: "After food" },
+        { name: "Ketorol-DT / Zerodol-SP", dose: "1 tab", frequency: "1-0-1", duration: "3 days", timing: "After food" },
+        { name: "Pan-D", dose: "1 cap", frequency: "1-0-0", duration: "5 days", timing: "Before breakfast" },
+      ],
+    },
+    {
+      p: 0,
+      offset: 0,
+      teeth: [14],
+      complaint: "Follow-up for root canal obturation",
+      diagnosis: "Asymptomatic #14 post BMP",
+      treatment: "Master cone check & obturation completed for #14",
+      advice: "Crown preparation scheduled next visit.",
+      followOffset: 7,
+      reason: "Crown impression",
+      meds: [
+        { name: "Ibuprofen 400mg", dose: "1 tab", frequency: "SOS", duration: "2 days", timing: "After food" },
+      ],
+    },
+    {
+      p: 1,
+      offset: -2,
+      teeth: [36],
+      complaint: "Swelling and pain in lower left molar",
+      diagnosis: "Periapical abscess #36",
+      treatment: "Emergency drainage & occlusal relief",
+      tests: "OPG / IOPA #36",
+      advice: "Complete full antibiotic course. Apply cold compress if swelling persists.",
+      followOffset: 5,
+      reason: "Re-evaluation & RCT",
+      meds: [
+        { name: "Amoxicillin 500mg", dose: "1 cap", frequency: "1-1-1", duration: "5 days", timing: "After food" },
+        { name: "Metronidazole 400mg", dose: "1 tab", frequency: "1-1-1", duration: "5 days", timing: "After food" },
+        { name: "Paracetamol 650mg", dose: "1 tab", frequency: "1-0-1", duration: "3 days", timing: "After food" },
+      ],
+    },
+    {
+      p: 2,
+      offset: -1,
+      teeth: [11, 21, 31, 41],
+      complaint: "Bleeding gums & tartar build-up",
+      diagnosis: "Generalized chronic gingivitis with calculus",
+      treatment: "Full mouth ultrasonic scaling & polishing",
+      advice: "Use soft-bristle toothbrush and chlorhexidine mouthwash for 7 days.",
+      followOffset: 14,
+      reason: "Gum healing check",
+      meds: [
+        { name: "Hexidine Mouthwash 0.2%", dose: "10 ml", frequency: "1-0-1", duration: "7 days", timing: "After brushing" },
+      ],
+    },
+    {
+      p: 3,
+      offset: -3,
+      teeth: [48],
+      complaint: "Impacted wisdom tooth pain",
+      diagnosis: "Pericoronitis wrt partially erupted #48",
+      treatment: "Surgical extraction of #48 under LA; 2 sutures placed",
+      advice: "Bite on gauze for 45 mins. Soft cold diet for 24 hours. No spitting or straw.",
+      followOffset: 7,
+      reason: "Suture removal",
+      meds: [
+        { name: "Augmentin 625 Duo", dose: "1 tab", frequency: "1-0-1", duration: "5 days", timing: "After food" },
+        { name: "Aceclofenac + Paracetamol", dose: "1 tab", frequency: "1-0-1", duration: "5 days", timing: "After food" },
+        { name: "Pantoprazole 40mg", dose: "1 tab", frequency: "1-0-0", duration: "5 days", timing: "Before breakfast" },
+      ],
+    },
+    {
+      p: 4,
+      offset: 0,
+      teeth: [24, 25],
+      complaint: "Cold sensitivity in upper left premolars",
+      diagnosis: "Cervical abrasion #24, #25",
+      treatment: "GIC / Composite restoration done on #24, #25",
+      advice: "Use desensitizing toothpaste twice daily.",
+      followOffset: 30,
+      reason: "Routine check-up",
+      meds: [
+        { name: "Sensodyne Repair & Protect", dose: "Pea size", frequency: "1-0-1", duration: "30 days", timing: "Brushing" },
+      ],
+    },
+    {
+      p: 5,
+      offset: -4,
+      teeth: [16],
+      complaint: "Food lodgement and mild pain",
+      diagnosis: "Class II dental caries #16",
+      treatment: "Composite restoration #16",
+      advice: "Floss daily around restored tooth.",
+      meds: [],
+    },
+  ];
+  samples.forEach((s) => {
+    if (!people[s.p]) return;
+    const visitDate = typeof at === "function" ? at(s.offset) : today;
+    const followDate = s.followOffset != null && typeof at === "function" ? at(s.offset + s.followOffset) : "";
+    rxList.push({
+      id: rxSequence++,
+      p: s.p,
+      branch: 0,
+      date: visitDate,
+      clinic: defaults.clinic[0],
+      ...doctorDetails(docs[0]),
+      teeth: s.teeth,
+      complaint: s.complaint,
+      diagnosis: s.diagnosis,
+      treatment: s.treatment,
+      gums: s.gums || "",
+      plan: s.plan || "",
+      tests: s.tests || "",
+      advice: s.advice || "",
+      follow: followDate,
+      reason: s.reason || "",
+      meds: s.meds,
+      files: [],
+      strokes: [],
+      status: "Ready",
+      sex: people[s.p].gender || "",
+    });
+  });
+})();
