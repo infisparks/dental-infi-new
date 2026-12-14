@@ -15,6 +15,9 @@ let start = at(-6),
   fe = at(30),
   fdoc = "All providers",
   billDoc = "All providers",
+  billService = "All services",
+  billType = "All types",
+  billPatient = "All patients",
   findFollow = "",
   series = 0;
 const between = (x, a, b) => x.date >= a && x.date <= b;
@@ -62,6 +65,20 @@ function movements(a = start, b = end, id = null, dr = billDoc) {
       between(x, a, b) &&
       (dr == "All providers" || x.doc == dr),
   );
+}
+function filteredBillingTx(a = start, b = end, id = null, dr = billDoc) {
+  return movements(a, b, id, dr).filter((x) => {
+    if (id == null && billPatient !== "All patients" && x.p != Number(billPatient))
+      return false;
+    if (
+      billService !== "All services" &&
+      !(x.method || "").toLowerCase().includes(billService.toLowerCase())
+    )
+      return false;
+    if (billType === "Charges only" && x.value <= 0) return false;
+    if (billType === "Payments only" && x.value >= 0) return false;
+    return true;
+  });
 }
 function selectRange(a, b, f = false) {
   if (!a || !b || a > b) {
@@ -136,7 +153,49 @@ function rangeBar(f = false) {
     (f ? "fdoc" : "billDoc") +
     '=this.value;render()">' +
     options(["All providers", ...docs], f ? fdoc : billDoc) +
-    "</select></label></div>"
+    "</select></label>" +
+    (!f
+      ? '<label>Service / Mode<select onchange="billService=this.value;render()">' +
+        options(
+          ["All services", ...services, "Cash", "UPI", "Card", "Bank transfer", "Package"],
+          billService,
+        ) +
+        "</select></label>" +
+        '<label>Type<select onchange="billType=this.value;render()">' +
+        options(["All types", "Charges only", "Payments only"], billType) +
+        "</select></label>" +
+        (page == 13 && tab == 0
+          ? '<label>Patient<select onchange="billPatient=this.value;render()"><option value="All patients"' +
+            (billPatient == "All patients" ? " selected" : "") +
+            ">All patients</option>" +
+            people
+              .map(
+                (pt, idx) =>
+                  '<option value="' +
+                  idx +
+                  '"' +
+                  (String(billPatient) === String(idx) ? " selected" : "") +
+                  ">" +
+                  esc(pt.name) +
+                  " (#" +
+                  (1001 + idx) +
+                  ")</option>",
+              )
+              .join("") +
+            "</select></label>"
+          : "") +
+        (billDoc !== "All providers" ||
+        billService !== "All services" ||
+        billType !== "All types" ||
+        billPatient !== "All patients"
+          ? B(
+              "Reset filters",
+              "billDoc='All providers';billService='All services';billType='All types';billPatient='All patients';render()",
+              "link",
+            )
+          : "")
+      : "") +
+    "</div>"
   );
 }
 let follows = [
@@ -361,9 +420,9 @@ function followCard() {
   );
 }
 function financials(id = null) {
-  let t = movements(start, end, id),
+  let t = filteredBillingTx(start, end, id),
     sum = totals(t),
-    opening = totals(movements("", offset(start, -1), id)).net;
+    opening = totals(filteredBillingTx("", offset(start, -1), id)).net;
   return {
     ...sum,
     opening,
@@ -647,38 +706,54 @@ function exportData(h, a, fileName) {
 }
 function ledger(id = null) {
   let a = financials(id),
-    h = "Date|Patient|Provider|Description|Billed|Paid",
+    h = "Date|Patient|Doctor|How Paid / Service|Billed|Paid",
     rows = a.t.map((x) => [
       x.date,
       people[x.p].name,
       x.doc,
-      x.method,
+      x.value < 0 ? "Paid via " + x.method : x.method,
       Math.max(0, x.value),
       Math.max(0, -x.value),
+      x.value < 0 ? x.method : "",
     ]);
+  const modeTotals = {};
+  a.t.forEach((x) => {
+    if (x.value < 0) {
+      const m = x.method || "Other";
+      modeTotals[m] = (modeTotals[m] || 0) + -x.value;
+    }
+  });
+  const modeSummary = Object.entries(modeTotals)
+    .map(([m, amt]) => esc(m) + ": " + money(amt))
+    .join(" · ");
   window.exportLedger = () =>
     exportData(
       h,
-      rows.concat([
-        ["", "", "", "Total", a.billed, a.paid],
-        ["", "", "", "Closing balance", a.closing, ""],
-      ]),
+      rows
+        .map((r) => r.slice(0, 6))
+        .concat([
+          ["", "", "", "Total", a.billed, a.paid],
+          ["", "", "", "Closing balance", a.closing, ""],
+        ]),
     );
   return (
     table(
       h,
-      rows.map(([d, n, doc, s, c, v]) => [
+      rows.map(([d, n, doc, s, c, v, mode]) => [
         pretty(d),
         esc(n),
         doc,
-        esc(s),
+        mode ? pill(mode) : esc(s),
         c ? money(c) : "—",
         v ? '<b style="color:#008667">' + money(v) + "</b>" : "—",
       ]),
     ) +
     "<div class=pad>" +
     spread(
-      "<b>" + rows.length + " transactions</b>",
+      "<b>" +
+        rows.length +
+        " transactions</b>" +
+        (modeSummary ? "<br><small>Payment breakdown: " + modeSummary + "</small>" : ""),
       tools(
         "<b>Total billed " +
           money(a.billed) +
@@ -711,7 +786,8 @@ function billing() {
           tools(
             (page == 13 && tab ? B("Switch patient", "paySelect()") : "") +
               (tab == 0 || tab == 2
-                ? B("Export CSV", "exportLedger()", "btn", "Download") +
+                ? B("Download PDF", "downloadLedgerPdf()", "primary", "FileDown") +
+                  B("Export CSV", "exportLedger()", "btn", "Download") +
                   B("Print", "printLedger()", "btn", "Printer")
                 : ""),
           ),
@@ -738,6 +814,180 @@ function billing() {
       ),
     )
   );
+}
+function downloadLedgerPdf() {
+  if (typeof pdfBlob !== "function" || typeof saveBlob !== "function") {
+    toast("PDF generator unavailable");
+    return;
+  }
+  const id = page == 12 || tab == 2 ? p : null;
+  const a = financials(id);
+  const clinicName =
+    (typeof defaults !== "undefined" && defaults.clinic[branch]) ||
+    "Dr. Shadab Hashmi Dental Clinic";
+  const clinicAddr =
+    (typeof defaults !== "undefined" && defaults.address[branch]) || "";
+  const clinicPhone =
+    (typeof defaults !== "undefined" && defaults.contact[branch]) || "";
+
+  const modeTotals = {};
+  a.t.forEach((x) => {
+    if (x.value < 0) {
+      const m = x.method || "Other";
+      modeTotals[m] = (modeTotals[m] || 0) + -x.value;
+    }
+  });
+  const modeStr = Object.entries(modeTotals)
+    .map(([m, amt]) => m + ": " + money(amt))
+    .join("   ·   ");
+
+  const pages = [];
+  const ink = "#172846",
+    purple = "#5f42d9",
+    gray = "#52617a";
+  let c, ctx, y;
+  const setFont = (size, bold) => {
+    ctx.font = (bold ? "650 " : "420 ") + size + "px Inter, sans-serif";
+  };
+  const drawTxt = (t, x, Y, size = 13, bold = false, color = ink) => {
+    setFont(size, bold);
+    ctx.fillStyle = color;
+    ctx.fillText(String(t), x, Y);
+  };
+  const drawLine = (Y) => {
+    ctx.fillStyle = "#dae0ec";
+    ctx.fillRect(46, Y, 702, 1);
+  };
+  const startPage = () => {
+    c = document.createElement("canvas");
+    c.width = 1588;
+    c.height = 2246;
+    pages.push(c);
+    ctx = c.getContext("2d");
+    ctx.scale(2, 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 794, 1123);
+    ctx.fillStyle = "#1c2947";
+    ctx.fillRect(0, 0, 794, 9);
+    ctx.fillStyle = purple;
+    ctx.fillRect(0, 0, 194, 9);
+    drawTxt(clinicName, 46, 48, 20, true, ink);
+    drawTxt("BILLING & PAYMENT STATEMENT", 525, 46, 12, true, purple);
+    if (clinicAddr || clinicPhone) {
+      drawTxt(
+        [clinicAddr, clinicPhone].filter(Boolean).join("  ·  ").slice(0, 96),
+        46,
+        68,
+        11,
+        false,
+        gray,
+      );
+    }
+    drawLine(82);
+    y = 108;
+  };
+  const ensureSpace = (h) => {
+    if (y + h > 1000) {
+      startPage();
+      drawTableHeader();
+    }
+  };
+  const drawTableHeader = () => {
+    ctx.fillStyle = "#f3f4fa";
+    ctx.fillRect(46, y, 702, 26);
+    ctx.strokeStyle = "#dfe4ef";
+    ctx.strokeRect(46, y, 702, 26);
+    drawTxt("Date", 54, y + 17, 11, true, gray);
+    drawTxt("Patient", 140, y + 17, 11, true, gray);
+    drawTxt("Doctor", 295, y + 17, 11, true, gray);
+    drawTxt("Service / How Paid", 420, y + 17, 11, true, gray);
+    drawTxt("Billed", 605, y + 17, 11, true, gray);
+    drawTxt("Paid", 680, y + 17, 11, true, gray);
+    y += 32;
+  };
+
+  startPage();
+  const scopeTitle =
+    id != null
+      ? "Patient: " + people[id].name + " (#" + (1001 + id) + ")"
+      : billPatient !== "All patients"
+        ? "Patient: " + people[Number(billPatient)].name + " (#" + (1001 + Number(billPatient)) + ")"
+        : "All Clinic Transactions · " + places[branch];
+  drawTxt(scopeTitle, 46, y, 16, true, ink);
+  y += 22;
+  drawTxt(
+    "Period: " +
+      pretty(start) +
+      " to " +
+      pretty(end) +
+      "   ·   Doctor: " +
+      billDoc +
+      "   ·   Service/Mode: " +
+      billService +
+      "   ·   Type: " +
+      billType,
+    46,
+    y,
+    12,
+    false,
+    gray,
+  );
+  y += 20;
+
+  ctx.fillStyle = "#f7f8fc";
+  ctx.fillRect(46, y, 702, modeStr ? 72 : 48);
+  ctx.strokeStyle = "#e1e5ef";
+  ctx.strokeRect(46, y, 702, modeStr ? 72 : 48);
+  drawTxt("Opening: " + money(a.opening), 60, y + 28, 13, true, ink);
+  drawTxt("Total Billed: " + money(a.billed), 230, y + 28, 13, true, ink);
+  drawTxt("Total Paid: " + money(a.paid), 410, y + 28, 13, true, "#078266");
+  drawTxt("Closing: " + money(a.closing), 580, y + 28, 13, true, purple);
+  if (modeStr) {
+    drawTxt("How Paid: " + modeStr.slice(0, 95), 60, y + 54, 11, false, gray);
+  }
+  y += (modeStr ? 72 : 48) + 18;
+
+  drawTableHeader();
+  if (!a.t.length) {
+    drawTxt("No transactions match the selected date range and filters.", 54, y + 18, 13, false, gray);
+    y += 30;
+  } else {
+    a.t.forEach((x) => {
+      ensureSpace(28);
+      const billed = x.value > 0 ? money(x.value) : "—";
+      const paidAmt = x.value < 0 ? money(-x.value) : "—";
+      const desc = x.value < 0 ? "Paid via " + x.method : x.method;
+      drawTxt(pretty(x.date), 54, y + 15, 11, false, ink);
+      drawTxt(String(people[x.p]?.name || "").slice(0, 22), 140, y + 15, 11, true, ink);
+      drawTxt(String(x.doc || "").slice(0, 18), 295, y + 15, 11, false, gray);
+      drawTxt(String(desc || "").slice(0, 26), 420, y + 15, 11, false, x.value < 0 ? "#078266" : ink);
+      drawTxt(billed, 605, y + 15, 11, false, ink);
+      drawTxt(paidAmt, 680, y + 15, 11, x.value < 0, x.value < 0 ? "#078266" : gray);
+      ctx.fillStyle = "#eceff6";
+      ctx.fillRect(46, y + 22, 702, 1);
+      y += 25;
+    });
+  }
+
+  pages.forEach((pg, idx) => {
+    ctx = pg.getContext("2d");
+    drawLine(1030);
+    drawTxt(
+      "Generated " + pretty(today) + "  ·  " + a.t.length + " transactions",
+      46,
+      1060,
+      11,
+      false,
+      gray,
+    );
+    drawTxt("Page " + (idx + 1) + " of " + pages.length, 670, 1060, 11, false, gray);
+  });
+
+  saveBlob(
+    pdfBlob(pages),
+    "InfiDental-Billing-" + start + "-to-" + end + ".pdf",
+  );
+  toast("Downloaded billing statement PDF");
 }
 function printLedger() {
   let id = page == 12 || tab == 2 ? p : null,

@@ -26,18 +26,18 @@ const $ = (q) => document.querySelector(q),
   money = (n) => "₹" + Number(n).toLocaleString("en-IN"),
   colors = ["purple", "blue", "green", "orange", "pink"];
 const names =
-    "Dashboard|Patients|Schedule|Digital forms|Dental chart|Perio chart|Treatment plans|Clinical notes|Imaging|Lab cases|Documents|Prescriptions|Billing|Payments|Insurance|Messages|Automations|Patient portal|Online booking|Marketing|Team|Reports|Settings|AI tools|Follow-ups|Daily huddle|Patient overview".split(
+    "Dashboard|Patients|Schedule|Digital forms|Dental chart|Perio chart|Treatment plans|Clinical notes|Imaging|Lab cases|Documents|Prescriptions|Billing|Billing & payments|Insurance|Messages|Automations|Patient portal|Online booking|Marketing|Master data|Reports|Settings|AI tools|Follow-ups|Daily huddle|Patient overview".split(
       "|",
     ),
   ico =
-    "LayoutDashboard Users CalendarDays ClipboardList Stethoscope Activity ListChecks NotebookPen ScanLine FlaskConical FolderOpen Pill Receipt Wallet ShieldCheck MessageSquare CalendarClock CircleUserRound Globe Megaphone Users ChartNoAxesCombined Settings Sparkles CalendarClock ClipboardCheck CircleUserRound".split(
+    "LayoutDashboard Users CalendarDays ClipboardList Stethoscope Activity ListChecks NotebookPen ScanLine FlaskConical FolderOpen Pill Receipt Wallet ShieldCheck MessageSquare CalendarClock CircleUserRound Globe Megaphone Settings ChartNoAxesCombined Settings Sparkles CalendarClock ClipboardCheck CircleUserRound".split(
       " ",
     ),
   groups = {
-    Workspace: [0, 2, 1, 11, 24, 15, 25],
-    Finance: [12, 13, 14],
-    Engagement: [3, 16, 17, 18, 19],
-    Practice: [20, 21, 23],
+    Workspace: [0, 1, 11, 24],
+    Finance: [13, 14],
+    Engagement: [18],
+    Practice: [20, 23],
   },
   places = ["Mumbra, Thane", "Andheri"],
   docs = ["Dr. Shadab Hashmi", "Dr. S. Rao", "Dr. K. Patel"],
@@ -546,34 +546,88 @@ function waitAdd() {
     if (!wait.includes(+i)) wait.push(+i);
   });
 }
+let patientDate = "";
+function shiftPatientDate(n) {
+  let base = patientDate ? new Date(patientDate + "T12:00") : new Date();
+  base.setDate(base.getDate() + n);
+  patientDate = iso(base);
+  render();
+}
 function directory() {
   return (
-    heading("Patients", add("New patient", "reg()")) +
+    heading(
+      "Patients",
+      tools(
+        B("All dates", "patientDate='';render()", patientDate ? "btn" : "primary") +
+          B("Today", "patientDate=iso(date);render()", patientDate == iso(date) ? "primary" : "btn") +
+          B(I("ChevronLeft"), "shiftPatientDate(-1)") +
+          '<input type=date aria-label="Filter by date" value="' +
+          esc(patientDate) +
+          '" onchange="patientDate=this.value;render()">' +
+          B(I("ChevronRight"), "shiftPatientDate(1)") +
+          prov() +
+          add("New patient", "reg()"),
+      ),
+    ) +
     card(
-      '<input placeholder="Search name or phone" style="width:min(420px,100%)" oninput="filter=this.value;directoryRows()"><br><br><div id=directory></div>',
+      '<div class=spread style="margin-bottom:14px"><input placeholder="Search name or phone" style="width:min(420px,100%)" oninput="filter=this.value;directoryRows()">' +
+        (patientDate
+          ? "<small>Showing patients with visits on <b>" + pretty(patientDate) + "</b></small>"
+          : "<small>Showing all patients</small>") +
+        "</div><div id=directory></div>",
     )
   );
 }
 function directoryRows() {
+  const visitMap = new Map();
+  appts.forEach((a) => {
+    if (
+      a.branch == branch &&
+      a.status != "Cancelled" &&
+      (!patientDate || a.date == patientDate) &&
+      (provider == "All providers" || a.doc == provider)
+    ) {
+      if (!visitMap.has(a.p)) visitMap.set(a.p, a);
+    }
+  });
   let ids = people
     .map((x, i) => i)
-    .filter((i) =>
-      (people[i].name + people[i].phone)
+    .filter((i) => {
+      const qMatch = (people[i].name + people[i].phone)
         .toLowerCase()
-        .includes(filter.toLowerCase()),
-    );
+        .includes(filter.toLowerCase());
+      if (!qMatch) return false;
+      if (patientDate || provider != "All providers") return visitMap.has(i);
+      return true;
+    });
   window.openP = (j) => pick(ids[j]);
-  $("#directory").innerHTML = table(
-    "Patient|Record ID|Mobile|Alerts|Balance",
-    ids.map((i) => [
-      person(i),
-      "#" + (1001 + i),
-      esc(people[i].phone),
-      esc(people[i].alert),
-      money(people[i].balance),
-    ]),
-    "openP",
-  );
+  $("#directory").innerHTML = ids.length
+    ? table(
+        "Patient|Record ID|Mobile|" +
+          (patientDate ? "Visit & Doctor|" : "") +
+          "Alerts|Balance",
+        ids.map((i) => {
+          const v = visitMap.get(i);
+          const row = [
+            person(i),
+            "#" + (1001 + i),
+            esc(people[i].phone),
+          ];
+          if (patientDate) {
+            row.push(
+              v
+                ? clock(v.t) + " · " + esc(v.service) + "<br><small>" + esc(v.doc) + "</small>"
+                : "—",
+            );
+          }
+          row.push(esc(people[i].alert), money(people[i].balance));
+          return row;
+        }),
+        "openP",
+      )
+    : "<p>No matching patients" +
+      (patientDate ? " for " + pretty(patientDate) : "") +
+      ".</p>";
 }
 function overview() {
   let a = patient();
@@ -1218,31 +1272,182 @@ function sendMsg(e, t) {
   if (v) (t ? teamChat : patient().chat).push(v);
   render();
 }
+let onlineDraft = {
+  date: iso(date),
+  t: "11:00",
+  doc: docs[0],
+  branch: 0,
+  service: services[2] || "Consultation",
+};
+const clinicSlots = [
+  "11:00",
+  "11:30",
+  "12:00",
+  "12:30",
+  "13:00",
+  "13:30",
+  "14:00",
+  "19:00",
+  "19:30",
+  "20:00",
+  "20:30",
+  "21:00",
+  "21:30",
+  "22:00",
+];
+function onlineBookingForm() {
+  const d = onlineDraft;
+  const taken = new Set(
+    appts
+      .filter(
+        (x) =>
+          x.branch == d.branch &&
+          x.date == d.date &&
+          x.doc == d.doc &&
+          x.status != "Cancelled",
+      )
+      .map((x) => x.t),
+  );
+  return card(
+    stack(
+      spread(
+        "<div><h2>Online Appointment Booking</h2><p>Fill in your details and pick an available time slot.</p></div>",
+        pill(places[d.branch] || places[0]),
+      ) +
+        '<form id=onlineBookForm onsubmit="submitOnlineBooking(event)">' +
+        '<div class=bkPair>' +
+        '<label>Full Name <span class=regRequired>*</span><input id=obName required maxlength=90 placeholder="Enter your full name"></label>' +
+        '<label>Phone Number <span class=regRequired>*</span><input id=obPhone type=tel required maxlength=16 placeholder="10-digit mobile number"></label>' +
+        "<label>Gender<select id=obGender>" +
+        options(["Male", "Female", "Other"], "Male") +
+        "</select></label>" +
+        '<label>Age<input id=obAge type=number min=1 max=120 placeholder="e.g. 28"></label>' +
+        "<label>Clinic Location<select id=obBranch onchange=\"onlineDraft.branch=this.selectedIndex;render()\">" +
+        options(places, places[d.branch]) +
+        "</select></label>" +
+        "<label>Doctor<select id=obDoc onchange=\"onlineDraft.doc=this.value;render()\">" +
+        options(docs, d.doc) +
+        "</select></label>" +
+        "<label>Service / Reason <span class=regRequired>*</span><select id=obService onchange=\"onlineDraft.service=this.value\">" +
+        options(services, d.service) +
+        "</select></label>" +
+        '<label>Preferred Date <span class=regRequired>*</span><input id=obDate type=date required min="' +
+        iso(date) +
+        '" value="' +
+        esc(d.date) +
+        '" onchange="onlineDraft.date=this.value;render()"></label>' +
+        "</div>" +
+        '<div style="margin-top:12px"><label style="display:block;margin-bottom:8px;font-weight:600;font-size:13px">Select Time Slot <span class=regRequired>*</span></label>' +
+        '<div class=slotGrid>' +
+        clinicSlots
+          .map((t) => {
+            const busy = taken.has(t);
+            const active = d.t === t && !busy;
+            return (
+              '<button type=button class="slotBtn ' +
+              (active ? "on" : "") +
+              '" ' +
+              (busy ? "disabled" : "") +
+              ' onclick="onlineDraft.t=\'' +
+              t +
+              '\';render()">' +
+              clock(t) +
+              (busy ? " (Booked)" : "") +
+              "</button>"
+            );
+          })
+          .join("") +
+        "</div></div>" +
+        '<label style="display:block;margin-top:12px">Notes / Symptoms (Optional)<input id=obNote maxlength=160 placeholder="e.g. Toothache in lower right molar"></label>' +
+        '<div style="margin-top:14px">' +
+        '<button type=submit class=primary>' +
+        I("Check", 17) +
+        "Submit Booking Request</button></div></form>",
+    ),
+  );
+}
+function submitOnlineBooking(e) {
+  e.preventDefault();
+  const name = $("#obName").value.trim();
+  const phone = $("#obPhone").value.trim();
+  const gender = $("#obGender").value;
+  const ageVal = $("#obAge").value.trim();
+  const note = $("#obNote").value.trim();
+  if (!name || phone.replace(/\D/g, "").length < 10)
+    return toast("Enter a valid name and 10-digit phone number.");
+  let pid = people.findIndex(
+    (x) =>
+      x.phone.replace(/\D/g, "").slice(-10) ===
+      phone.replace(/\D/g, "").slice(-10),
+  );
+  if (pid === -1) {
+    pid =
+      people.push({
+        name,
+        phone: phone.startsWith("+") ? phone : "+91 " + phone,
+        gender,
+        age: ageVal ? Number(ageVal) : "",
+        ageUnit: "Year",
+        birth: "",
+        alert: "None recorded",
+        balance: 0,
+        pref: "SMS",
+      }) - 1;
+  }
+  requests.unshift({
+    p: pid,
+    service: onlineDraft.service,
+    date: onlineDraft.date,
+    t: onlineDraft.t,
+    doc: onlineDraft.doc,
+    room: 1 + Math.max(0, docs.indexOf(onlineDraft.doc)),
+    branch: onlineDraft.branch,
+    note,
+    status: "Requested",
+    source: "Online form",
+  });
+  tab = 0;
+  render();
+  toast("Online booking submitted for " + clock(onlineDraft.t));
+}
 function booking() {
+  const pendingCount = requests.filter((x) => x.status === "Requested").length;
   return (
     heading(
       "Online booking",
-      add("Request booking", "book(null,undefined,undefined,true)"),
+      B(
+        tab == 1 ? "View submissions (" + pendingCount + ")" : "Open booking form",
+        "tab=" + (tab == 1 ? 0 : 1) + ";render()",
+        "primary",
+        tab == 1 ? "ListChecks" : "CalendarDays",
+      ),
     ) +
-    tabs(["Requests", "Booking page", "Booking rules"]) +
+    tabs([
+      "Submissions (" + requests.length + ")",
+      "Booking form",
+      "Booking rules",
+    ]) +
     (tab == 0
       ? card(
-          table(
-            "Patient|Visit|Date|Status|Review",
-            requests.map((x, i) => [
-              person(x.p),
-              esc(x.service),
-              x.date + " " + clock(x.t),
-              pill(x.status),
-              x.status == "Requested"
-                ? link("Approve", "review(" + i + ",true)") +
-                  link("Decline", "review(" + i + ",false)")
-                : "Reviewed",
-            ]),
-          ),
+          requests.length
+            ? table(
+                "Patient|Service & Notes|Doctor & Clinic|Date & Slot|Status|Review",
+                requests.map((x, i) => [
+                  person(x.p, people[x.p]?.phone || ""),
+                  esc(x.service) + (x.note ? "<br><small>" + esc(x.note) + "</small>" : ""),
+                  esc(x.doc || docs[0]) + "<br><small>" + esc(places[x.branch ?? 0]) + "</small>",
+                  x.date + " · " + clock(x.t),
+                  pill(x.status),
+                  x.status == "Requested"
+                    ? link("Approve", "review(" + i + ",true)") +
+                      link("Decline", "review(" + i + ",false)")
+                    : "Reviewed",
+                ]),
+              )
+            : "<p>No online bookings submitted yet.</p>",
         )
       : tab == 1
-        ? portal(true)
+        ? onlineBookingForm()
         : preferences([
             "Allow new patients",
             "Require front desk approval",
@@ -1477,6 +1682,173 @@ function example() {
     list().length + " visits scheduled for the selected day.",
   ][tab];
 }
+function masterData() {
+  const addBtn =
+    tab == 0
+      ? add("Add Hospital / Clinic", "editClinicModal()")
+      : tab == 1
+        ? add("Add Doctor", "editDoctorModal()")
+        : add("Add Service", "editServiceModal()");
+  return (
+    heading("Master Data", addBtn) +
+    tabs(["Hospitals / Clinics", "Doctors", "Services & Prices"]) +
+    (tab == 0
+      ? card(
+          table(
+            "Location|Clinic / Hospital Name|Address|Phone|Actions",
+            places.map((pl, i) => [
+              "<b>" + esc(pl) + "</b>",
+              esc((typeof defaults !== "undefined" && defaults.clinic[i]) || pl + " Dental Clinic"),
+              esc((typeof defaults !== "undefined" && defaults.address[i]) || "—"),
+              esc((typeof defaults !== "undefined" && defaults.contact[i]) || "—"),
+              tools(
+                B("Edit", "editClinicModal(" + i + ")", "link") +
+                  (places.length > 1
+                    ? B("Delete", "deleteClinic(" + i + ")", "link")
+                    : ""),
+              ),
+            ]),
+          ),
+        )
+      : tab == 1
+        ? card(
+            table(
+              "Doctor Name|Qualification|Registration No.|Actions",
+              docs.map((d, i) => [
+                "<b>" + esc(d) + "</b>",
+                esc((typeof defaults !== "undefined" && defaults.qualification[i]) || "BDS, Dental Surgeon"),
+                esc((typeof defaults !== "undefined" && defaults.reg[i]) || "—"),
+                tools(
+                  B("Edit", "editDoctorModal(" + i + ")", "link") +
+                    (docs.length > 1
+                      ? B("Delete", "deleteDoctor(" + i + ")", "link")
+                      : ""),
+                ),
+              ]),
+            ),
+          )
+        : card(
+            table(
+              "Service Name|Price (₹)|Actions",
+              fees.map(([n, price], i) => [
+                "<b>" + esc(n) + "</b>",
+                money(price),
+                tools(
+                  B("Edit", "editServiceModal(" + i + ")", "link") +
+                    (fees.length > 1
+                      ? B("Delete", "deleteService(" + i + ")", "link")
+                      : ""),
+                ),
+              ]),
+            ),
+          ))
+  );
+}
+function editClinicModal(idx = null) {
+  const isEdit = idx != null;
+  const curPlace = isEdit ? places[idx] : "";
+  const curClinic = isEdit ? defaults.clinic[idx] || "" : "";
+  const curAddr = isEdit ? defaults.address[idx] || "" : "";
+  const curPhone = isEdit ? defaults.contact[idx] || "" : "";
+  form(
+    isEdit ? "Edit Hospital / Clinic" : "Add Hospital / Clinic",
+    input("Location / Short Name", curPlace) +
+      input("Full Clinic / Hospital Name", curClinic) +
+      input("Address", curAddr) +
+      input("Phone Number", curPhone, "tel"),
+    (pl, cl, addr, ph) => {
+      if (isEdit) {
+        places[idx] = pl;
+        defaults.clinic[idx] = cl;
+        defaults.address[idx] = addr;
+        defaults.contact[idx] = ph;
+      } else {
+        places.push(pl);
+        defaults.clinic.push(cl);
+        defaults.address.push(addr);
+        defaults.contact.push(ph);
+      }
+    },
+    isEdit ? "Save Changes" : "Add Clinic",
+  );
+}
+function deleteClinic(idx) {
+  if (places.length <= 1) return toast("At least one clinic is required.");
+  places.splice(idx, 1);
+  defaults.clinic.splice(idx, 1);
+  defaults.address.splice(idx, 1);
+  defaults.contact.splice(idx, 1);
+  if (branch >= places.length) branch = 0;
+  render();
+  toast("Clinic deleted");
+}
+function editDoctorModal(idx = null) {
+  const isEdit = idx != null;
+  const curName = isEdit ? docs[idx] : "";
+  const curQual = isEdit ? defaults.qualification[idx] || "BDS, Dental Surgeon" : "BDS, Dental Surgeon";
+  const curReg = isEdit ? defaults.reg[idx] || "" : "";
+  form(
+    isEdit ? "Edit Doctor" : "Add Doctor",
+    input("Doctor Name", curName) +
+      input("Qualification", curQual) +
+      input("Registration No.", curReg),
+    (name, qual, regNo) => {
+      if (isEdit) {
+        docs[idx] = name;
+        defaults.doctor[idx] = name;
+        defaults.qualification[idx] = qual;
+        defaults.reg[idx] = regNo;
+      } else {
+        docs.push(name);
+        defaults.doctor.push(name);
+        defaults.qualification.push(qual);
+        defaults.reg.push(regNo);
+      }
+    },
+    isEdit ? "Save Changes" : "Add Doctor",
+  );
+}
+function deleteDoctor(idx) {
+  if (docs.length <= 1) return toast("At least one doctor is required.");
+  docs.splice(idx, 1);
+  defaults.doctor.splice(idx, 1);
+  defaults.qualification.splice(idx, 1);
+  defaults.reg.splice(idx, 1);
+  render();
+  toast("Doctor deleted");
+}
+function editServiceModal(idx = null) {
+  const isEdit = idx != null;
+  const curName = isEdit ? fees[idx][0] : "";
+  const curPrice = isEdit ? fees[idx][1] : "";
+  form(
+    isEdit ? "Edit Service" : "Add Service",
+    input("Service Name", curName) +
+      input("Price (₹)", curPrice, "number"),
+    (name, price) => {
+      const pVal = Number(price);
+      if (isNaN(pVal) || pVal < 0) return "Enter a valid price.";
+      if (isEdit) {
+        const oldName = fees[idx][0];
+        fees[idx] = [name, pVal];
+        const sIdx = services.indexOf(oldName);
+        if (sIdx !== -1) services[sIdx] = name;
+      } else {
+        fees.push([name, pVal]);
+        if (!services.includes(name)) services.push(name);
+      }
+    },
+    isEdit ? "Save Changes" : "Add Service",
+  );
+}
+function deleteService(idx) {
+  if (fees.length <= 1) return toast("At least one service is required.");
+  const [name] = fees.splice(idx, 1)[0];
+  const sIdx = services.indexOf(name);
+  if (sIdx !== -1) services.splice(sIdx, 1);
+  render();
+  toast("Service deleted");
+}
 function render() {
   syncBalances();
   nav();
@@ -1502,7 +1874,7 @@ function render() {
       () => portal(),
       booking,
       recordsUI,
-      team,
+      masterData,
       reports,
       settingsUI,
       assistant,

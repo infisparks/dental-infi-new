@@ -108,11 +108,19 @@ export function Topbar({ api, state }: Props) {
         <Icon name="Bell" size={21} />
       </button>
       <button className="profile" onClick={() => api.go(22)}>
-        <span className="avatar">AM</span>
+        <span className="avatar">
+          {(state.providers[0] || "Dr. Shadab Hashmi")
+            .replace(/^Dr\.?\s*/i, "")
+            .split(/\s+/)
+            .map((w) => w[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase() || "SH"}
+        </span>
         <div>
-          Dr. Aditi Mehta
+          {state.providers[0] || "Dr. Shadab Hashmi"}
           <br />
-          <small>Practice owner</small>
+          <small>{state.clinic} · Practice owner</small>
         </div>
         <Icon name="ChevronDown" size={15} />
       </button>

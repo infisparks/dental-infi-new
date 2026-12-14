@@ -577,6 +577,38 @@ dialog.bookingDrawer.regDrawer {
     grid-template-columns: 1fr;
   }
 }
+.slotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: 8px;
+}
+.slotBtn {
+  padding: 9px 10px;
+  border: 1px solid #dce1eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2c43;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  text-align: center;
+}
+.slotBtn:hover:not(:disabled) {
+  border-color: var(--purple);
+  background: #f5f3ff;
+  color: var(--purple);
+}
+.slotBtn.on {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: #ffffff;
+}
+.slotBtn:disabled {
+  background: #f3f4f6;
+  color: #9ca3af;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
 @media (max-width: 600px) {
   .bkPair {
     grid-template-columns: 1fr;

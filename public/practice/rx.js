@@ -399,12 +399,22 @@ function makePages(r) {
       y += size + 8;
     }
   }
-  function section(title, v) {
+  function section(title, v, asPoints = false) {
     if (!v?.trim()) return;
     space(65);
     y += 8;
     textBlock(title.toUpperCase(), 12, true, purple);
-    textBlock(v);
+    if (asPoints) {
+      const items = String(v)
+        .split(/\n|(?<=[^0-9]),\s+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      items.forEach((item) => {
+        textBlock("•  " + item, 14, false, ink, 8);
+      });
+    } else {
+      textBlock(v);
+    }
     y += 4;
   }
   pageStart();
@@ -472,8 +482,8 @@ function makePages(r) {
     textBlock("Medical Alert: " + a.alert, 13, true, "#b43728", 14);
   y = boxTop + boxHeight + 18;
 
-  section("Chief complaint / reason for visit", r.complaint);
-  section("Clinical findings / diagnosis", r.diagnosis);
+  section("Chief complaint / reason for visit", r.complaint, true);
+  section("Clinical findings / diagnosis", r.diagnosis, true);
   if (r.teeth?.length) {
     space(112);
     y += 6;
@@ -497,9 +507,9 @@ function makePages(r) {
     drawMiniArch(Array.from({ length: 16 }, (_, i) => 32 - i), y + 26);
     y += 60;
   }
-  section("Treatment done today", r.treatment);
-  section("Gum / periodontal check", r.gums);
-  section("Treatment plan", r.plan);
+  section("Treatment done today", r.treatment, true);
+  section("Gum / periodontal check", r.gums, true);
+  section("Treatment plan", r.plan, true);
   if (r.lab)
     section(
       "Lab work",
@@ -507,7 +517,7 @@ function makePages(r) {
         .filter(Boolean)
         .join(" · "),
     );
-  section("Clinical notes", r.clinicalNote);
+  section("Clinical notes", r.clinicalNote, true);
   let meds = r.meds.filter((m) => Object.values(m).some(Boolean));
   if (meds.length) {
     space(110);
@@ -543,9 +553,9 @@ function makePages(r) {
       y += 10;
     });
   }
-  section("Investigations / referrals", r.tests);
-  section("Advice & aftercare", r.advice);
-  section("Notes", r.notes);
+  section("Investigations / referrals", r.tests, true);
+  section("Advice & aftercare", r.advice, true);
+  section("Notes", r.notes, true);
   if (r.files?.length)
     section("Attached files", r.files.map((f) => f.name).join(", "));
   section(
@@ -947,10 +957,8 @@ function patientRxHistoryCard(pid) {
 
 (function seedPrescriptions() {
   if (rxList.length || typeof people === "undefined") return;
-  const samples = [
+  const caseTemplates = [
     {
-      p: 0,
-      offset: -5,
       teeth: [14, 15],
       complaint: "Severe throbbing pain in upper right back tooth",
       diagnosis: "Acute irreversible pulpitis (#14), Deep caries (#15)",
@@ -963,13 +971,11 @@ function patientRxHistoryCard(pid) {
       reason: "Obturation & crown prep",
       meds: [
         { name: "Augmentin 625 Duo", dose: "1 tab", frequency: "1-0-1", duration: "5 days", timing: "After food" },
-        { name: "Ketorol-DT / Zerodol-SP", dose: "1 tab", frequency: "1-0-1", duration: "3 days", timing: "After food" },
+        { name: "Zerodol-SP", dose: "1 tab", frequency: "1-0-1", duration: "3 days", timing: "After food" },
         { name: "Pan-D", dose: "1 cap", frequency: "1-0-0", duration: "5 days", timing: "Before breakfast" },
       ],
     },
     {
-      p: 0,
-      offset: 0,
       teeth: [14],
       complaint: "Follow-up for root canal obturation",
       diagnosis: "Asymptomatic #14 post BMP",
@@ -982,8 +988,6 @@ function patientRxHistoryCard(pid) {
       ],
     },
     {
-      p: 1,
-      offset: -2,
       teeth: [36],
       complaint: "Swelling and pain in lower left molar",
       diagnosis: "Periapical abscess #36",
@@ -999,8 +1003,6 @@ function patientRxHistoryCard(pid) {
       ],
     },
     {
-      p: 2,
-      offset: -1,
       teeth: [11, 21, 31, 41],
       complaint: "Bleeding gums & tartar build-up",
       diagnosis: "Generalized chronic gingivitis with calculus",
@@ -1013,8 +1015,6 @@ function patientRxHistoryCard(pid) {
       ],
     },
     {
-      p: 3,
-      offset: -3,
       teeth: [48],
       complaint: "Impacted wisdom tooth pain",
       diagnosis: "Pericoronitis wrt partially erupted #48",
@@ -1029,8 +1029,6 @@ function patientRxHistoryCard(pid) {
       ],
     },
     {
-      p: 4,
-      offset: 0,
       teeth: [24, 25],
       complaint: "Cold sensitivity in upper left premolars",
       diagnosis: "Cervical abrasion #24, #25",
@@ -1043,42 +1041,49 @@ function patientRxHistoryCard(pid) {
       ],
     },
     {
-      p: 5,
-      offset: -4,
       teeth: [16],
       complaint: "Food lodgement and mild pain",
       diagnosis: "Class II dental caries #16",
       treatment: "Composite restoration #16",
       advice: "Floss daily around restored tooth.",
-      meds: [],
+      meds: [
+        { name: "Paracetamol 500mg", dose: "1 tab", frequency: "SOS", duration: "2 days", timing: "After food" },
+      ],
     },
   ];
-  samples.forEach((s) => {
-    if (!people[s.p]) return;
-    const visitDate = typeof at === "function" ? at(s.offset) : today;
-    const followDate = s.followOffset != null && typeof at === "function" ? at(s.offset + s.followOffset) : "";
-    rxList.push({
-      id: rxSequence++,
-      p: s.p,
-      branch: 0,
-      date: visitDate,
-      clinic: defaults.clinic[0],
-      ...doctorDetails(docs[0]),
-      teeth: s.teeth,
-      complaint: s.complaint,
-      diagnosis: s.diagnosis,
-      treatment: s.treatment,
-      gums: s.gums || "",
-      plan: s.plan || "",
-      tests: s.tests || "",
-      advice: s.advice || "",
-      follow: followDate,
-      reason: s.reason || "",
-      meds: s.meds,
-      files: [],
-      strokes: [],
-      status: "Ready",
-      sex: people[s.p].gender || "",
-    });
+  people.forEach((pt, pid) => {
+    const count = 2 + ((pid * 3 + 1) % 6); // 2 to 7 prescriptions per patient
+    for (let k = 0; k < count; k++) {
+      const s = caseTemplates[(pid + k) % caseTemplates.length];
+      const dayOffset = -(k * 5 + (pid % 4));
+      const visitDate = typeof at === "function" ? at(dayOffset) : today;
+      const followDate =
+        s.followOffset != null && typeof at === "function"
+          ? at(dayOffset + s.followOffset)
+          : "";
+      rxList.push({
+        id: rxSequence++,
+        p: pid,
+        branch: 0,
+        date: visitDate,
+        clinic: defaults.clinic[0],
+        ...doctorDetails(docs[0]),
+        teeth: s.teeth,
+        complaint: s.complaint,
+        diagnosis: s.diagnosis,
+        treatment: s.treatment,
+        gums: s.gums || "",
+        plan: s.plan || "",
+        tests: s.tests || "",
+        advice: s.advice || "",
+        follow: followDate,
+        reason: s.reason || "",
+        meds: s.meds.map((m) => ({ ...m })),
+        files: [],
+        strokes: [],
+        status: "Ready",
+        sex: pt.gender || "",
+      });
+    }
   });
 })();

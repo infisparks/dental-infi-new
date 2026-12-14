@@ -362,10 +362,26 @@ function closeMatches() {
   D.querySelector("#rxMatches")?.remove();
   rxActive = null;
 }
+function isMultiRxField(el, k) {
+  return (
+    el.tagName === "TEXTAREA" ||
+    [
+      "complaint",
+      "diagnosis",
+      "treatment",
+      "gums",
+      "plan",
+      "clinicalNote",
+      "tests",
+      "advice",
+      "notes",
+    ].includes(k)
+  );
+}
 function showMatches(el, filter) {
   closeMatches();
   const k = el.dataset.key,
-    q = filter ? el.value.trim().toLowerCase() : "";
+    multi = isMultiRxField(el, k);
   const list =
     k === "doc"
       ? docs
@@ -377,7 +393,30 @@ function showMatches(el, filter) {
               ...(defaults[k] || []),
             ]),
           ];
-  rxOptions = list.filter((t) => t.toLowerCase().includes(q));
+  let q = "";
+  if (filter) {
+    if (multi) {
+      const lastSep = Math.max(
+        el.value.lastIndexOf("\n"),
+        el.value.lastIndexOf(","),
+      );
+      const tail = el.value.slice(lastSep + 1);
+      q = /^\s*$/.test(tail) || /\s+$/.test(tail) ? "" : tail.trim().toLowerCase();
+    } else {
+      q = el.value.trim().toLowerCase();
+    }
+  }
+  const existingLines = multi
+    ? el.value
+        .split(/[\n,]+/)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
+  rxOptions = list.filter(
+    (t) =>
+      t.toLowerCase().includes(q) &&
+      (!multi || !existingLines.includes(t.toLowerCase())),
+  );
   if (!rxOptions.length) return;
   rxActive = el;
   rxCursor = -1;
@@ -419,12 +458,26 @@ function showMatches(el, filter) {
 function pickMatch(n) {
   const el = rxActive,
     k = el.dataset.key,
-    t = rxOptions[n];
-  el.value = t;
+    t = rxOptions[n],
+    multi = isMultiRxField(el, k);
+  let nextVal = t;
+  if (multi && el.value.trim()) {
+    const lastSep = Math.max(
+      el.value.lastIndexOf("\n"),
+      el.value.lastIndexOf(","),
+    );
+    if (lastSep >= 0) {
+      const prefix = el.value.slice(0, lastSep + 1);
+      nextVal = prefix + (prefix.endsWith(",") ? " " : "") + t;
+    } else if (/\s+$/.test(el.value)) {
+      nextVal = el.value.trimEnd() + ", " + t;
+    }
+  }
+  el.value = nextVal;
   closeMatches();
   if (k === "doc") changeDentist(t);
   else if (k === "template") useTemplate(String(templates.indexOf(t)));
-  else setRx(k, t, +el.dataset.index);
+  else setRx(k, nextVal, +el.dataset.index);
 }
 for (const event of ["focusin", "click", "input", "keydown", "focusout"])
   D.addEventListener(event, (e) => {
