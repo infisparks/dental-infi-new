@@ -1,0 +1,321 @@
+dialog.bookingDrawer {
+  width: min(576px, 100vw);
+  padding: 0;
+  background: #f6f7fc;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d4d8e6 transparent;
+}
+.bookingDrawer > .spread:first-child {
+  margin: 0;
+  padding: 16px 22px;
+  z-index: 8;
+}
+.bookingDrawer > br {
+  display: none;
+}
+.bookingDrawer [hidden] {
+  display: none !important;
+}
+#bkForm {
+  display: flex;
+  flex-direction: column;
+  gap: 13px !important;
+  padding: 16px 18px 0;
+}
+.bkSection {
+  background: white;
+  padding: 16px 18px;
+  border: 1px solid #e1e5ef;
+  border-radius: 13px;
+  display: grid;
+  gap: 13px;
+  box-shadow: 0 1px 2px #11193703;
+}
+.bkSection label,
+.bkCombo > label {
+  font-size: 13px;
+  font-weight: 550;
+  gap: 6px;
+  color: #4b5870;
+}
+.bkSection input,
+.bkSection select {
+  font-size: 14px;
+  font-weight: 450;
+  height: 41px;
+  background-color: #fff;
+  border-radius: 8px;
+  min-width: 0;
+  width: 100%;
+  padding-block: 9px;
+}
+.bkHead,
+.bkMore,
+.bkSelection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bkHead h3 {
+  font-size: 16px;
+  letter-spacing: -0.35px;
+}
+.bkHead .row {
+  gap: 9px;
+}
+.bkHead svg {
+  color: var(--purple);
+}
+.bkHead .link,
+.bkSelection .link,
+.bkMore .link {
+  padding: 3px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bkPair,
+.bkServiceGrid,
+.bkPayRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.bkPair > * {
+  min-width: 0;
+}
+.bkServiceGrid {
+  grid-template-columns: minmax(0, 1fr) 144px;
+  align-items: end;
+}
+.bkFull {
+  grid-column: 1/-1;
+}
+.bkCombo {
+  min-width: 0;
+  position: relative;
+}
+.bkCombo:has(.bkSelection:not([hidden])) > label {
+  display: none;
+}
+.bkInput {
+  display: flex;
+  align-items: center;
+  border: 1px solid #dce1eb;
+  border-radius: 8px;
+  padding: 0 5px 0 11px;
+  color: #808ba0;
+  gap: 7px;
+  margin-top: 6px;
+  background: white;
+}
+.bkInput input {
+  background: none;
+  border: 0;
+  outline: none !important;
+  height: 39px;
+  padding-inline: 1px;
+  color: #1f2c43;
+}
+.bkInput:focus-within {
+  border-color: #7a65ea;
+  box-shadow: 0 0 0 3px #6a50db14;
+}
+.bkInput button {
+  padding: 6px;
+}
+.bkList {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  min-width: 100%;
+  width: min(420px, 100%);
+  max-height: 240px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #dce1ec;
+  box-shadow: 0 12px 32px #19234620;
+  z-index: 7;
+  padding: 5px;
+}
+.bkList > div {
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bkList > div:hover,
+.bkList > div[aria-selected="true"] {
+  background: #f2efff;
+  color: var(--purple);
+}
+.bkList .spread > span {
+  color: #67738a;
+  font-size: 13px;
+}
+.bkList .person small,
+.bkSelection .person small {
+  font-size: 13px;
+}
+.bkSelection {
+  background: #f6f5ff;
+  padding: 9px 12px;
+  border: 1px solid #e4defe;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.bkSelection .tile {
+  width: 24px;
+  height: 24px;
+}
+.bkSelection .row {
+  gap: 6px;
+  min-width: 0;
+}
+.bkSelection b {
+  font-size: 14px;
+}
+.bkSelection .person {
+  min-width: 0;
+}
+.bkSelection .person b {
+  display: block;
+}
+.bkSelection .person br {
+  display: none;
+}
+#bkRegister,
+#createService {
+  display: grid;
+  gap: 12px;
+}
+#createService {
+  border-radius: 10px;
+  background: #f7f6ff;
+  padding: 13px;
+}
+#createService button {
+  justify-self: end;
+}
+#bkRows {
+  display: grid;
+  gap: 10px;
+}
+.bkPayRow {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 32px;
+  align-items: end;
+}
+.bkPayRow button {
+  height: 41px;
+  color: #7a8296;
+}
+.bkPayRow button:hover {
+  background: #fff1f1;
+  color: #c24253;
+}
+.bkTotals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #f6f8fc;
+  border-radius: 10px;
+  padding: 13px;
+}
+.bkTotals > div {
+  display: grid;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 1px solid #e2e6ef;
+}
+.bkTotals > div:first-child {
+  border: none;
+  padding-left: 0;
+}
+.bkTotals b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.bkGreen {
+  color: #078266;
+}
+.bkAmber {
+  color: #ab6309;
+}
+.bkFooter {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 14px 18px;
+  margin: 0 -18px;
+  background: white;
+  border-top: 1px solid #e2e5ef;
+  box-shadow: 0 -6px 14px #17223805;
+}
+#bkError:not(:empty) {
+  color: #ae3046;
+  background: #fff2f4;
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.bkSection :is(input, select) {
+  scroll-margin-block: 130px;
+}
+.bkFooter button {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  #bkForm {
+    padding-inline: 10px;
+  }
+  .bkSection {
+    padding: 14px 12px;
+  }
+  .bkFooter {
+    margin-inline: -10px;
+    padding: 13px 10px;
+  }
+  .bkFooter .spread {
+    justify-content: flex-end;
+  }
+  .bkFooter small {
+    display: none;
+  }
+  .bkServiceGrid {
+    grid-template-columns: 1fr;
+  }
+  .bkServiceGrid:has(#createService:not([hidden])) {
+    grid-template-columns: 1fr;
+  }
+  .bkPair,
+  .bkPayRow {
+    gap: 8px;
+  }
+  .bkSection input,
+  .bkSection select {
+    padding-left: 9px;
+    font-size: 13px;
+  }
+  .bkTotals b {
+    font-size: 15px;
+  }
+  .bkSelection {
+    flex-wrap: wrap;
+  }
+  .bkTotals > div {
+    padding-left: 6px;
+  }
+  .bkList {
+    max-height: 198px;
+  }
+  .bkPayRow {
+    grid-template-columns: 1.15fr 1fr 26px;
+  }
+}
+.bkServiceGrid:has(+ #createService:not([hidden])) {
+  display: none;
+}

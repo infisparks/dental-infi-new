@@ -1,0 +1,307 @@
+.patientSearch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px;
+  flex-wrap: wrap;
+}
+.patientSearch .row {
+  flex: 1;
+  max-width: 470px;
+  border: 1px solid #dfe3eb;
+  border-radius: 10px;
+  color: var(--muted);
+  padding: 0 12px;
+  min-width: 235px;
+}
+.patientSearch input {
+  border: 0;
+  outline: none;
+  flex: 1;
+  padding: 12px 0;
+  color: #25304a;
+}
+.patientSearch .row:focus-within {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px #694ae616;
+}
+.patientSearch .dategroup {
+  background: #f1f3f9;
+}
+.patientSearch .dategroup button {
+  padding: 9px 13px;
+  font-size: 13px;
+}
+#patientResults tr:hover .btn {
+  color: white;
+  background: var(--purple);
+}
+#patientResults td:last-child {
+  text-align: right;
+}
+#patientResults td {
+  padding-block: 12px;
+}
+#patientResults .btn {
+  font-size: 13px;
+  padding: 6px 13px;
+  min-height: 34px;
+}
+.visitTop {
+  margin-bottom: 20px;
+}
+.visitIdentity {
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.visitIdentity .person {
+  font-size: 17px;
+}
+.visitIdentity .avatar {
+  width: 46px;
+  height: 46px;
+  font-size: 15px;
+}
+.visitMeta {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+  line-height: 1.6;
+}
+.visitTop .spread {
+  flex-wrap: wrap;
+}
+.visitExtra {
+  background: #f8f9fc;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 13px;
+  font-size: 13px;
+  font-weight: 530;
+}
+.visitExtra small {
+  float: right;
+}
+.visitExtra .rxgrid {
+  margin-top: 15px;
+}
+.visitExtra .teethpick {
+  background: white;
+}
+.choice input,
+.choice textarea {
+  width: 100%;
+  margin-top: 7px;
+}
+.choice select {
+  width: 100%;
+  text-overflow: ellipsis;
+  padding-left: 11px;
+}
+.choice {
+  min-width: 0;
+}
+.choice select:has(option:first-child:checked) {
+  color: #747f95;
+}
+.choice option {
+  color: #16233c;
+}
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f6f4ff;
+  color: #5d48cf;
+  cursor: pointer;
+  padding: 17px;
+  border: 1px dashed #c0b4f5;
+  border-radius: 10px;
+  text-align: center;
+}
+.dropzone input {
+  padding: 6px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  max-width: 280px;
+}
+.dropzone input::file-selector-button {
+  background: white;
+  border: 1px solid #d6d3ee;
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #5643c3;
+  cursor: pointer;
+}
+.attachment {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.attachment img {
+  width: 48px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.attachment a {
+  color: var(--purple);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.moretools {
+  font-size: 13px;
+}
+.rxbody .rxgrid label {
+  min-width: 0;
+}
+#rxList .empty {
+  padding-block: 70px;
+}
+.wide > .spread h2 {
+  font-size: 18px;
+}
+.visitTop .primary {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .patientSearch {
+    padding: 13px;
+  }
+  .patientSearch .dategroup button {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .patientSearch .dategroup {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .visitMeta {
+    border: 0;
+    padding: 0;
+  }
+  .visitIdentity {
+    gap: 10px;
+  }
+  .visitIdentity .person {
+    width: 100%;
+  }
+  .visitTop .tools {
+    flex-wrap: wrap;
+  }
+  .visitExtra small {
+    display: none;
+  }
+  .visitTop .primary {
+    width: 100%;
+  }
+  .visitExtra {
+    padding: 9px;
+  }
+  .wide > .spread h2 {
+    font-size: 15px;
+  }
+  .moretools {
+    max-width: 100%;
+  }
+}
+dialog.wide:has(.rxbody) {
+  background: #f5f6fb;
+}
+.rxbody .card {
+  border-radius: 15px;
+  border: 1px solid #e1e5f0;
+  box-shadow: 0 3px 9px #26366c06;
+}
+.rxbody h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  letter-spacing: -0.35px;
+  color: #202946;
+}
+.rxbody h3 svg {
+  color: var(--purple);
+}
+.rxbody .rxgrid label {
+  font-size: 14px;
+  color: #36415a;
+  font-weight: 550;
+}
+.rxEntry {
+  display: block;
+  position: relative;
+  width: 100%;
+}
+.rxEntry svg {
+  position: absolute;
+  right: 12px;
+  top: 15px;
+  color: #7c87a0;
+  pointer-events: none;
+}
+.rxbody .rxEntry :is(input, textarea) {
+  display: block;
+  margin: 0;
+  box-sizing: border-box;
+  border: 1px solid #d9dfeb;
+  background: #fcfdff;
+  padding: 12px 34px 12px 13px;
+  line-height: 20px;
+  border-radius: 10px;
+  font:
+    400 15px/20px Inter,
+    sans-serif;
+  color: #19253c;
+  min-height: 46px;
+}
+.rxbody .rxEntry textarea {
+  min-height: 66px;
+  resize: vertical;
+}
+.rxbody .rxEntry :is(input, textarea):focus {
+  outline: 0;
+  background: white;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px #7353f51a;
+}
+.rxEntry:focus-within svg {
+  color: var(--purple);
+}
+#rxMatches {
+  position: fixed;
+  z-index: 1000;
+  background: white;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid #dedff0;
+  box-sizing: border-box;
+  box-shadow: 0 10px 28px #25326524;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#rxMatches div {
+  padding: 10px 11px;
+  cursor: pointer;
+  border-radius: 7px;
+  font-size: 14px;
+  color: #25334c;
+  overflow-wrap: anywhere;
+}
+#rxMatches div:hover,
+#rxMatches [aria-selected="true"] {
+  background: #f0edff;
+  color: #5235c7;
+}
+.rxpreview {
+  padding: 16px;
+  border-radius: 15px;
+  background: #e9edf6;
+}
+.rxfoot {
+  box-shadow: 0 -4px 18px #26366c08;
+}

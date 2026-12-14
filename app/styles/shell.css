@@ -1,0 +1,17 @@
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #f5f7fc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  color: #54617b;
+}
+.loading-screen strong {
+  font-size: 26px;
+  letter-spacing: -1px;
+  color: #6046db;
+}
