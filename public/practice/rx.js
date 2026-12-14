@@ -565,10 +565,10 @@ function makePages(r) {
     [r.follow && pretty(r.follow), r.reason].filter(Boolean).join("  ·  "),
   );
   if (r.strokes?.length) {
-    space(272);
+    space(435);
     textBlock("HANDWRITTEN NOTES", 12, true, purple);
     paintInk(ctx, r.strokes, 46, y, 696);
-    y += 245;
+    y += 412;
   }
   pages.forEach((v, i) => {
     ctx = v.getContext("2d");
@@ -779,7 +779,7 @@ function inkSection() {
           B("Undo", "undoInk()", "link") + B("Clear", "clearInk()", "link"),
         ),
       ) +
-        '<p>Use a pen, finger or mouse. Your notes appear on the PDF.</p><canvas class=inkpad width=1200 height=400 aria-label="Handwritten notes"></canvas>',
+        '<p>Use a pen, finger or mouse. Your notes appear on the PDF.</p><canvas class=inkpad width=1200 height=700 aria-label="Handwritten notes"></canvas>',
     ),
   );
 }
@@ -787,16 +787,28 @@ function paintInk(ctx, strokes, x = 0, y = 0, w = 1200) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(w / 1200, w / 1200);
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.5;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#203e86";
+  ctx.fillStyle = "#203e86";
   for (const stroke of strokes || []) {
     if (!stroke.length) continue;
+    if (stroke.length === 1) {
+      ctx.beginPath();
+      ctx.arc(stroke[0][0], stroke[0][1], 1.75, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
     ctx.beginPath();
-    ctx.moveTo(...stroke[0]);
-    for (let pt of stroke) ctx.lineTo(...pt);
-    ctx.lineTo(stroke.at(-1)[0] + 0.1, stroke.at(-1)[1] + 0.1);
+    ctx.moveTo(stroke[0][0], stroke[0][1]);
+    for (let i = 1; i < stroke.length - 1; i++) {
+      const midX = (stroke[i][0] + stroke[i + 1][0]) / 2;
+      const midY = (stroke[i][1] + stroke[i + 1][1]) / 2;
+      ctx.quadraticCurveTo(stroke[i][0], stroke[i][1], midX, midY);
+    }
+    const last = stroke[stroke.length - 1];
+    ctx.lineTo(last[0], last[1]);
     ctx.stroke();
   }
   ctx.restore();
@@ -826,8 +838,8 @@ function bindInk() {
   function point(e) {
     let b = c.getBoundingClientRect();
     return [
-      Math.round(((e.clientX - b.left) * 1200) / b.width),
-      Math.round(((e.clientY - b.top) * 400) / b.height),
+      Math.round(((e.clientX - b.left) * c.width) / b.width),
+      Math.round(((e.clientY - b.top) * c.height) / b.height),
     ];
   }
   redrawInk();
@@ -849,17 +861,36 @@ function bindInk() {
     e.preventDefault();
     let z = draft.strokes.at(-1);
     if (!z) return;
+    const ctx2d = c.getContext("2d");
     const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of events) {
       const pt = point(ev);
       const prev = z.at(-1);
+      if (prev && Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) < 2) continue;
       z.push(pt);
-      paintInk(c.getContext("2d"), [[prev, pt]]);
+      if (z.length >= 3) {
+        const p0 = z[z.length - 3];
+        const p1 = z[z.length - 2];
+        const p2 = pt;
+        ctx2d.save();
+        ctx2d.lineWidth = 3.5;
+        ctx2d.lineCap = "round";
+        ctx2d.lineJoin = "round";
+        ctx2d.strokeStyle = "#203e86";
+        ctx2d.beginPath();
+        ctx2d.moveTo((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+        ctx2d.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+        ctx2d.stroke();
+        ctx2d.restore();
+      } else {
+        paintInk(ctx2d, [z]);
+      }
     }
   };
   const endStroke = (e) => {
     if (e.pointerId == id) {
       id = null;
+      redrawInk();
       clearTimeout(inkPreviewTimer);
       inkPreviewTimer = setTimeout(() => {
         if (D.open && $("#papers")) paintRx();

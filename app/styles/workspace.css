@@ -984,7 +984,8 @@ main .title {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 3/1;
+  min-height: 280px;
+  aspect-ratio: 12/7;
   border: 1px dashed #b7bfd6;
   background: repeating-linear-gradient(#fcfdff, #fcfdff 28px, #eff2fa 29px);
   border-radius: 10px;

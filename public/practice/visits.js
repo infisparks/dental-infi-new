@@ -215,7 +215,6 @@ function drawRxList() {
           pill(x.status),
           tools(
             B("Open", "newRx(" + x.id + ")", "btn", "Pencil") +
-              B("PDF", "exportSaved(" + x.id + ",false)", "btn", "Download") +
               B("Print", "exportSaved(" + x.id + ",true)", "btn", "Printer"),
           ),
         ]),
