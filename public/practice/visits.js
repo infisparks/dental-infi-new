@@ -475,6 +475,7 @@ function pickMatch(n) {
   }
   el.value = nextVal;
   closeMatches();
+  el.blur();
   if (k === "doc") changeDentist(t);
   else if (k === "template") useTemplate(String(templates.indexOf(t)));
   else setRx(k, nextVal, +el.dataset.index);

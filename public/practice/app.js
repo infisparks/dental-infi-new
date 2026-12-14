@@ -605,9 +605,13 @@ function directoryRows() {
     ? table(
         "Patient|Record ID|Mobile|" +
           (patientDate ? "Visit & Doctor|" : "") +
-          "Alerts|Balance",
+          "Alerts|Total Paid|Balance",
         ids.map((i) => {
           const v = visitMap.get(i);
+          const paidAmt =
+            typeof totals === "function"
+              ? totals(transactions.filter((t) => t.p == i && t.branch == branch)).paid
+              : 0;
           const row = [
             person(i),
             "#" + (1001 + i),
@@ -620,7 +624,11 @@ function directoryRows() {
                 : "—",
             );
           }
-          row.push(esc(people[i].alert), money(people[i].balance));
+          row.push(
+            esc(people[i].alert),
+            '<b style="color:#078266">' + money(paidAmt) + "</b>",
+            money(people[i].balance),
+          );
           return row;
         }),
         "openP",
@@ -631,25 +639,69 @@ function directoryRows() {
 }
 function overview() {
   let a = patient();
-  return split(
-    stack(
-      card(
-        spread("<h2>Visit history</h2>", bookBtn()) +
-          table(
-            "Date|Treatment|Status",
-            appts
-              .filter((x) => x.p == p)
-              .map((x) => [x.date, esc(x.service), pill(x.status)]),
-          ),
-      ) +
-        (typeof patientRxHistoryCard === "function"
-          ? patientRxHistoryCard(p)
-          : "") +
-        (typeof patientPackagesCard === "function"
-          ? patientPackagesCard(p)
-          : ""),
-    ),
+  const ptTotals =
+    typeof totals === "function"
+      ? totals(transactions.filter((t) => t.p == p && t.branch == branch))
+      : { billed: 0, paid: 0, net: a.balance };
+  const pkgCount =
+    typeof packages !== "undefined"
+      ? packages.filter((x) => x.p == p).length
+      : 0;
+  const rxCount =
+    typeof rxList !== "undefined"
+      ? rxList.filter((x) => x.p == p && x.branch == branch).length
+      : 0;
+  const ptAppts = appts.filter((x) => x.p == p);
+  window.editPtAppt = (j) => book(ptAppts[j].id);
+  return (
     card(
+      '<div class=pkgStats style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">' +
+        '<div class=pkgStat><small>Total Billed</small><b>' +
+        money(ptTotals.billed) +
+        "</b></div>" +
+        '<div class=pkgStat><small>Total Paid Till Date</small><b style="color:#078266">' +
+        money(ptTotals.paid) +
+        "</b></div>" +
+        '<div class=pkgStat><small>Outstanding</small><b style="color:' +
+        (a.balance > 0 ? "#ab6309" : "#078266") +
+        '">' +
+        money(a.balance) +
+        "</b></div>" +
+        '<div class=pkgStat><small>Packages</small><b>' +
+        pkgCount +
+        "</b></div>" +
+        '<div class=pkgStat><small>Prescriptions</small><b>' +
+        rxCount +
+        "</b></div>" +
+        "</div>",
+    ) +
+    "<br>" +
+    split(
+      stack(
+        card(
+          spread("<h2>Visit & service history</h2>", bookBtn()) +
+            table(
+              "Date|Services|Doctor|Amount|Status",
+              ptAppts.map((x) => [
+                x.date,
+                esc(x.service),
+                esc(x.doc || docs[0]),
+                typeof appointmentAmount === "function"
+                  ? appointmentAmount(x)
+                  : "—",
+                pill(x.status),
+              ]),
+              "editPtAppt",
+            ),
+        ) +
+          (typeof patientPackagesCard === "function"
+            ? patientPackagesCard(p)
+            : "") +
+          (typeof patientRxHistoryCard === "function"
+            ? patientRxHistoryCard(p)
+            : ""),
+      ),
+      card(
       stack(
         spread("<h2>Patient details</h2>", link("Edit", "reg(true)")) +
           "<p>" +
@@ -671,7 +723,8 @@ function overview() {
           B("Write message", "go(15)"),
       ),
     ),
-  );
+  )
+  ));
 }
 function toothArt(i, flip) {
   let n = i % 16;
@@ -753,6 +806,7 @@ function chart() {
             .join("") || "<p>No findings recorded</p>"),
       ),
     ),
+  )
   );
 }
 function entry() {
@@ -912,6 +966,7 @@ function recordsUI() {
           "editMatchingRow",
         ),
     ),
+  )
   );
 }
 function editRow(i) {
@@ -1185,6 +1240,7 @@ function imaging() {
           imgs.map((x, i) => B(esc(x.name), "selectImg(" + i + ")")).join(""),
         ),
     ),
+  )
   );
 }
 function uploadImg(el) {
@@ -1264,6 +1320,7 @@ function messages(team = false) {
                 .join(""),
       ),
     ),
+  )
   );
 }
 function sendMsg(e, t) {

@@ -436,6 +436,54 @@ function bkFooter(title) {
     "</div></div>"
   );
 }
+function bkAddServiceRow(name = "", fee = "") {
+  const container = $("#bkServiceRows");
+  if (!container) return;
+  container.insertAdjacentHTML(
+    "beforeend",
+    '<div class="regServiceRow" style="grid-template-columns:minmax(0,1fr) 120px 38px">' +
+      '<label class=regSvcCombo>Service <span class=regRequired>*</span><input class=regSvcName autocomplete=off placeholder="Select or type service" value="' +
+      esc(name) +
+      '" onfocus="regShowSvcMenu(this)" oninput="bkServiceChanged(this)" onblur="regHideSvcMenu(this)"><div class=regSvcDropdown hidden></div></label>' +
+      '<label>Fee (₹)<input class=regSvcFee type=number min=0 step=.01 inputmode=decimal placeholder="0.00" value="' +
+      esc(fee) +
+      '" oninput="bkSyncServiceTotal()"></label>' +
+      '<button type=button class=regIconDel aria-label="Remove service" onclick="bkRemoveServiceRow(this)">' +
+      I("X", 16) +
+      "</button></div>",
+  );
+  bkSyncServiceTotal();
+}
+function bkRemoveServiceRow(btn) {
+  const rows = D.querySelectorAll("#bkServiceRows .regServiceRow");
+  if (rows.length <= 1) {
+    const r = btn.closest(".regServiceRow");
+    r.querySelector(".regSvcName").value = "";
+    r.querySelector(".regSvcFee").value = "";
+  } else {
+    btn.closest(".regServiceRow").remove();
+  }
+  bkSyncServiceTotal();
+}
+function bkServiceChanged(inputEl) {
+  const val = serviceKey(inputEl.value);
+  const match = fees.find(([n]) => serviceKey(n) === val);
+  if (match) {
+    inputEl.closest(".regServiceRow").querySelector(".regSvcFee").value = match[1];
+  }
+  regShowSvcMenu(inputEl);
+  bkSyncServiceTotal();
+}
+function bkSyncServiceTotal() {
+  const totalEl = $("#bkTotal");
+  if (!totalEl) return;
+  const sum = [...D.querySelectorAll("#bkServiceRows .regSvcFee")].reduce(
+    (s, el) => s + paise(el.value),
+    0,
+  );
+  totalEl.value = sum ? (sum / 100).toFixed(2).replace(/\.00$/, "") : "";
+  if (typeof updateSplit === "function") updateSplit();
+}
 function book(
   id,
   t = "17:00",
@@ -473,15 +521,14 @@ function book(
     "<form id=bkForm><section class=bkSection>" +
       patientSection() +
       "</section><section class=bkSection><div class=bkHead>" +
-      row(I("Stethoscope") + "<h3>Service</h3>") +
-      '<div id=bkServiceActions></div></div><div class="' +
-      (online ? "" : "bkServiceGrid") +
-      '">' +
-      bookingCombo("service", "Find service", "Type or choose a service") +
+      row(I("Stethoscope") + "<h3>Services</h3>") +
+      B("+ Add Service", "bkAddServiceRow()", "link") +
+      "</div>" +
+      '<div id=bkServiceRows class=stack style="gap:10px"></div>' +
       (online
         ? ""
-        : '<label>Service fee (₹)<input id=bkTotal type=number min=0 step=.01 inputmode=decimal placeholder="0.00" oninput="updateSplit()"></label>') +
-      "</div><div id=createService hidden></div></section>" +
+        : '<label style="margin-top:4px">Total Service Fee (₹)<input id=bkTotal type=number min=0 step=.01 inputmode=decimal placeholder="0.00" oninput="updateSplit()"></label>') +
+      "</section>" +
       visit +
       (online ? "" : splitSection()) +
       bkFooter(
@@ -495,11 +542,22 @@ function book(
     !!follow || !!a?.payments?.length,
     !follow && !a?.payments?.length,
   );
-  initService(a, follow, online);
+  if (a?.services?.length) {
+    a.services.forEach((s) => bkAddServiceRow(s.name, s.fee));
+    if (!online && a.fee != null) {
+      $("#bkTotal").value = a.fee;
+    }
+  } else {
+    const initName = a?.service || (follow ? "Follow-up" : services[0] || "Consultation");
+    const feeMatch = fees.find(([n]) => serviceKey(n) === serviceKey(initName));
+    const initFee = a?.fee != null ? a.fee : feeMatch ? feeMatch[1] : "";
+    bkAddServiceRow(initName, initFee);
+  }
   if (!online) {
     if (a?.payments?.length)
       a.payments.forEach((r) => addSplit(r.method, r.amount));
     else addSplit("Cash", "");
+    updateSplit();
   }
   $("#bkForm").onsubmit = (e) => {
     e.preventDefault();
@@ -535,12 +593,24 @@ function finishBooking() {
       "Select a patient from the search results.",
       "#personSearch",
     );
-  if (!$("#createService").hidden && !state.useService()) return;
-  if (!state.service)
+  const svcRows = [...D.querySelectorAll("#bkServiceRows .regServiceRow")].map(
+    (rowEl) => ({
+      name: rowEl.querySelector(".regSvcName").value.trim(),
+      fee: Number(rowEl.querySelector(".regSvcFee").value || 0),
+    }),
+  );
+  if (!svcRows.length || svcRows.some((s) => !s.name))
     return failBooking(
-      "Select a service or create a new one.",
-      "#serviceSearch",
+      "Enter a service name for every service row.",
+      "#bkServiceRows .regSvcName",
     );
+  state.service = svcRows.map((s) => s.name).join(", ");
+  svcRows.forEach((s) => {
+    if (!fees.some(([n]) => serviceKey(n) === serviceKey(s.name))) {
+      fees.push([s.name, s.fee]);
+      services.push(s.name);
+    }
+  });
   const date = $("#bkDay").value,
     t = $("#bkTime").value,
     doc = $("#bkDoctor").value,
@@ -566,6 +636,7 @@ function finishBooking() {
   const obj = {
     p: pid,
     service: state.service,
+    services: svcRows,
     date,
     t,
     doc,
@@ -997,6 +1068,7 @@ function regPickService(btnEl, idx) {
   nameInput.value = fees[idx][0];
   feeInput.value = fees[idx][1];
   regHideSvcMenu(nameInput);
+  nameInput.blur();
   regUpdateTotals();
 }
 
@@ -1406,8 +1478,58 @@ function finishReg() {
   );
 }
 
-let packages = [];
 let pkgSequence = 1;
+let packages = [
+  {
+    id: pkgSequence++,
+    p: 0,
+    branch: 0,
+    name: "Root Canal + Crown Package",
+    total: 3000,
+    plannedVisits: 5,
+    doc: docs[0],
+    startDate: at(-10),
+    payType: "per_visit",
+    status: "Active",
+    visits: [
+      { date: at(-10), doc: docs[0], note: "Visit #1 · Access opening & X-ray", amount: 1000, mode: "Cash" },
+      { date: at(-6), doc: docs[0], note: "Visit #2 · BMP & canal cleaning", amount: 500, mode: "UPI" },
+      { date: at(-2), doc: docs[0], note: "Visit #3 · Obturation completed", amount: 500, mode: "UPI" },
+    ],
+  },
+  {
+    id: pkgSequence++,
+    p: 1,
+    branch: 0,
+    name: "Orthodontic / Braces Package",
+    total: 3000,
+    plannedVisits: 6,
+    doc: docs[0],
+    startDate: at(-14),
+    payType: "per_visit",
+    status: "Active",
+    visits: [
+      { date: at(-14), doc: docs[0], note: "Visit #1 · Bracket bonding", amount: 1200, mode: "Card" },
+      { date: at(-4), doc: docs[0], note: "Visit #2 · Wire tightening", amount: 600, mode: "Cash" },
+    ],
+  },
+  {
+    id: pkgSequence++,
+    p: 2,
+    branch: 0,
+    name: "Full Mouth Scaling Package",
+    total: 2000,
+    plannedVisits: 2,
+    doc: docs[0],
+    startDate: at(-7),
+    payType: "one_time",
+    status: "Completed",
+    visits: [
+      { date: at(-7), doc: docs[0], note: "Visit #1 · Ultrasonic scaling", amount: 2000, mode: "UPI" },
+      { date: at(-1), doc: docs[0], note: "Visit #2 · Polishing & gum check", amount: 0, mode: "Cash" },
+    ],
+  },
+];
 const pkgTemplates = [
   "Orthodontic / Braces Package",
   "Root Canal + Crown Package",

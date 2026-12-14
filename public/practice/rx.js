@@ -815,9 +815,11 @@ function clearInk() {
   redrawInk();
   paintRx();
 }
+let inkPreviewTimer;
 function bindInk() {
   let c = D.querySelector(".inkpad"),
     id = null;
+  if (!c) return;
   draft.strokes ??= [];
   function point(e) {
     let b = c.getBoundingClientRect();
@@ -827,28 +829,42 @@ function bindInk() {
     ];
   }
   redrawInk();
+  c.ontouchstart = (e) => e.preventDefault();
+  c.ondblclick = (e) => e.preventDefault();
   c.onpointerdown = (e) => {
-    if (id != null) return;
+    e.preventDefault();
+    clearTimeout(inkPreviewTimer);
     id = e.pointerId;
-    c.setPointerCapture(id);
-    draft.strokes.push([point(e)]);
-    redrawInk();
+    try {
+      c.setPointerCapture(id);
+    } catch {}
+    const pt = point(e);
+    draft.strokes.push([pt]);
+    paintInk(c.getContext("2d"), [[pt]]);
   };
   c.onpointermove = (e) => {
     if (e.pointerId != id) return;
+    e.preventDefault();
     let z = draft.strokes.at(-1);
-    z.push(point(e));
-    paintInk(c.getContext("2d"), [z.slice(-2)]);
+    if (!z) return;
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of events) {
+      const pt = point(ev);
+      const prev = z.at(-1);
+      z.push(pt);
+      paintInk(c.getContext("2d"), [[prev, pt]]);
+    }
   };
-  c.onpointerup =
-    c.onpointercancel =
-    c.onlostpointercapture =
-      (e) => {
-        if (e.pointerId == id) {
-          id = null;
-          paintRx();
-        }
-      };
+  const endStroke = (e) => {
+    if (e.pointerId == id) {
+      id = null;
+      clearTimeout(inkPreviewTimer);
+      inkPreviewTimer = setTimeout(() => {
+        if (D.open && $("#papers")) paintRx();
+      }, 350);
+    }
+  };
+  c.onpointerup = c.onpointercancel = c.onlostpointercapture = endStroke;
 }
 function chooseTooth(n) {
   let list = draft.teeth || [];
