@@ -226,6 +226,8 @@ function drawRx() {
   });
   renderFiles();
   bindInk();
+  if (typeof autoSizeRx === "function")
+    D.querySelectorAll(".rxEntry textarea").forEach(autoSizeRx);
   paintRx();
   D.scrollTop = y;
   markStep();

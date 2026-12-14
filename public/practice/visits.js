@@ -455,6 +455,11 @@ function showMatches(el, filter) {
       (up ? innerHeight - r.top + 5 : r.bottom + 5) + "px",
   });
 }
+function autoSizeRx(el) {
+  if (!el || el.tagName !== "TEXTAREA") return;
+  el.style.height = "auto";
+  el.style.height = Math.max(64, el.scrollHeight + 2) + "px";
+}
 function pickMatch(n) {
   const el = rxActive,
     k = el.dataset.key,
@@ -474,6 +479,7 @@ function pickMatch(n) {
     }
   }
   el.value = nextVal;
+  autoSizeRx(el);
   closeMatches();
   el.blur();
   if (k === "doc") changeDentist(t);
@@ -496,6 +502,7 @@ for (const event of ["focusin", "click", "input", "keydown", "focusout"])
     } else if (event === "click") {
       if (rxActive !== el) showMatches(el, false);
     } else if (event === "input") {
+      autoSizeRx(el);
       if (!lookup) setRx(k, el.value, +el.dataset.index);
       else if (k === "template" && !el.value) draft.template = "";
       showMatches(el, true);

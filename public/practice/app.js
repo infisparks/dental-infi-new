@@ -724,7 +724,7 @@ function overview() {
       ),
     ),
   )
-  ));
+  );
 }
 function toothArt(i, flip) {
   let n = i % 16;
@@ -806,7 +806,6 @@ function chart() {
             .join("") || "<p>No findings recorded</p>"),
       ),
     ),
-  )
   );
 }
 function entry() {
@@ -966,7 +965,6 @@ function recordsUI() {
           "editMatchingRow",
         ),
     ),
-  )
   );
 }
 function editRow(i) {
@@ -1240,7 +1238,6 @@ function imaging() {
           imgs.map((x, i) => B(esc(x.name), "selectImg(" + i + ")")).join(""),
         ),
     ),
-  )
   );
 }
 function uploadImg(el) {
@@ -1320,7 +1317,6 @@ function messages(team = false) {
                 .join(""),
       ),
     ),
-  )
   );
 }
 function sendMsg(e, t) {
